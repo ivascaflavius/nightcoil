@@ -11,7 +11,10 @@ A classic snake game built with vanilla HTML, CSS, and JavaScript. Eat apples to
 ## 📋 Game Rules
 
 - **Objective**: Grow your snake and score as many points as possible
-- **Scoring**: Earn 1 point for each apple you eat
+- **Scoring**: Earn points by eating apples
+  - Red Apple 🍎: 1 point
+  - Gold Apple 💛: 2 points
+  - Purple Apple 💜: 3 points
 - **Growth**: Your snake grows longer every time you eat an apple
 - **Speed**: The game gets progressively faster as you eat more apples
   - Starts at 150ms per move
@@ -19,6 +22,7 @@ A classic snake game built with vanilla HTML, CSS, and JavaScript. Eat apples to
   - Caps at 50ms for maximum difficulty
 - **Game Over**: You lose if your snake collides with itself
 - **High Score**: Your best score is saved locally and persists across sessions
+- **Statistics**: Track total apples eaten, games played, and best time survived
 
 ## 🕹️ How to Play
 
@@ -26,24 +30,36 @@ A classic snake game built with vanilla HTML, CSS, and JavaScript. Eat apples to
 - **Arrow Keys** or **WASD** to move the snake
 - **Pause Button** to pause/resume the game
 - **Reset Button** to start a new game
+- **Stats Button** to view detailed statistics
+- **Theme Button** (🌙/☀️) to toggle dark mode
+- **Sound Button** (🔊/🔇) to toggle sound effects
 
 ### Gameplay
 1. The snake starts in the middle of the board moving right
-2. Guide it toward the red apples using your controls
-3. Each apple eaten increases your score and makes the snake grow
-4. Avoid running into your own body - that's game over!
-5. The longer you survive, the faster the game becomes
+2. Guide it toward the apples using your controls
+3. Different colored apples award different points:
+   - Red 🍎 = 1 point
+   - Gold 💛 = 2 points  
+   - Purple 💜 = 3 points
+4. Each apple eaten increases your score and makes the snake grow
+5. Avoid running into your own body - that's game over!
+6. The longer you survive, the faster the game becomes
 
 ## 📊 Features
 
-- ✅ Score tracking with high score persistence
-- ✅ Real-time timer showing elapsed gameplay
-- ✅ Progressive difficulty (speed increases with score)
-- ✅ Pause/Resume functionality
-- ✅ Reset game anytime
-- ✅ Responsive design with beautiful UI
-- ✅ Cross-browser compatible (works on Safari, Chrome, Firefox, etc.)
-- ✅ Mobile-friendly controls
+- ✅ **Apple Variants** - Three types of apples with different point values and colors
+- ✅ **Dynamic Difficulty** - Speed increases with score for progressive challenge
+- ✅ **Particle Effects** - Colorful burst effects when eating apples or dying
+- ✅ **Sound Effects** - Optional audio feedback for eating and dying (toggle on/off)
+- ✅ **Dark Theme** - Beautiful dark mode with smooth theme transitions
+- ✅ **Detailed Statistics** - Track games played, total apples eaten, and best time
+- ✅ **High Score Persistence** - Your best score is saved between sessions
+- ✅ **Snake Eyes** - Animated eyes on the snake head that follow its direction
+- ✅ **Visual Polish** - Gradient effects, glowing apples, smooth animations
+- ✅ **Score Tracking** - Real-time score, snake length, and timer displays
+- ✅ **Pause/Resume** - Pause anytime to take a break
+- ✅ **Cross-browser Compatible** - Works on Safari, Chrome, Firefox, and more
+- ✅ **Mobile-Friendly** - Responsive design that works on different screen sizes
 
 ## 🚀 How to Run
 
