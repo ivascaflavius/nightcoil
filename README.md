@@ -4,9 +4,9 @@ A classic snake game built with vanilla HTML, CSS, and JavaScript. Eat apples to
 
 ## 🎮 Play Now
 
-**[Play the game here!](https://username.github.io/snake)**
-
-*(Replace `username` with your actual GitHub username)*
+1. **Clone or download** this repository
+2. Open [index.html](./index.html) in your web browser
+3. Start playing!
 
 ## 📋 Game Rules
 
@@ -45,19 +45,16 @@ A classic snake game built with vanilla HTML, CSS, and JavaScript. Eat apples to
 - ✅ Cross-browser compatible (works on Safari, Chrome, Firefox, etc.)
 - ✅ Mobile-friendly controls
 
-## 🚀 Deploy to GitHub Pages
+## 🚀 How to Run
 
-To play this game directly from your GitHub Pages:
+Since this project uses vanilla HTML/CSS/JavaScript with no build dependencies:
 
-1. Push this repository to GitHub
-2. Go to your repository settings
-3. Scroll to **GitHub Pages** section
-4. Set **Source** to `main` branch (or your default branch)
-5. Save the settings
+1. Clone this repository: `git clone https://github.com/your-username/snake.git`
+2. Navigate to the folder
+3. Open `index.html` in your web browser
+4. Start playing!
 
-Your game will be accessible at: `https://your-username.github.io/snake`
-
-Update the link in this README with your actual GitHub username.
+**That's it!** No installation, no build tools, no dependencies needed.
 
 ## 📁 Project Structure
 
