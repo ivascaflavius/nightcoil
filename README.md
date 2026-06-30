@@ -28,7 +28,7 @@ A classic snake game built with vanilla HTML, CSS, and JavaScript. Eat apples to
 
 ### Controls
 - **Arrow Keys** or **WASD** to move the snake
-- **Pause Button** to pause/resume the game
+- **Space Bar** or **Pause Button** to pause/resume the game
 - **Reset Button** to start a new game
 - **Stats Button** to view detailed statistics
 - **Theme Button** (🌙/☀️) to toggle dark mode
@@ -51,7 +51,7 @@ A classic snake game built with vanilla HTML, CSS, and JavaScript. Eat apples to
 - ✅ **Dynamic Difficulty** - Speed increases with score for progressive challenge
 - ✅ **Particle Effects** - Colorful burst effects when eating apples or dying
 - ✅ **Sound Effects** - Optional audio feedback for eating and dying (toggle on/off)
-- ✅ **Dark Theme** - Beautiful dark mode with smooth theme transitions
+- ✅ **Dark Theme** - Beautiful dark mode enabled by default with smooth theme transitions
 - ✅ **Detailed Statistics** - Track games played, total apples eaten, and best time
 - ✅ **High Score Persistence** - Your best score is saved between sessions
 - ✅ **Snake Eyes** - Animated eyes on the snake head that follow its direction
@@ -59,7 +59,7 @@ A classic snake game built with vanilla HTML, CSS, and JavaScript. Eat apples to
 - ✅ **Score Tracking** - Real-time score, snake length, and timer displays
 - ✅ **Pause/Resume** - Pause anytime to take a break
 - ✅ **Cross-browser Compatible** - Works on Safari, Chrome, Firefox, and more
-- ✅ **Mobile-Friendly** - Responsive design that works on different screen sizes
+- ✅ **Mobile-Friendly** - Responsive layout that adapts to mobile, tablet, and large screens
 
 ## 🚀 How to Run
 

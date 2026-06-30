@@ -3,8 +3,8 @@ const canvas = document.getElementById('gameCanvas');
 const ctx = canvas.getContext('2d');
 
 // Game constants
-const gridSize = 20;
-const tileCount = canvas.width / gridSize;
+const tileCount = 20;
+let gridSize = 20;
 
 // Apple variants
 const appleTypes = {
@@ -26,7 +26,17 @@ let startTime = Date.now();
 let pausedTime = 0;
 let particles = [];
 let soundEnabled = localStorage.getItem('soundEnabled') !== 'false';
-let darkThemeEnabled = localStorage.getItem('darkTheme') === 'true';
+let darkThemeEnabled = localStorage.getItem('darkTheme');
+darkThemeEnabled = darkThemeEnabled === null ? true : darkThemeEnabled === 'true';
+if (localStorage.getItem('darkTheme') !== 'true') {
+    localStorage.setItem('darkTheme', 'true');
+    darkThemeEnabled = true;
+}
+let audioContext = null;
+let masterGain = null;
+let gameLoopTimeoutId = null;
+let openManagedModals = 0;
+let modalPausedGame = false;
 
 // Statistics
 let statistics = {
@@ -41,6 +51,8 @@ const lengthDisplay = document.getElementById('length');
 const highScoreDisplay = document.getElementById('highScore');
 const timerDisplay = document.getElementById('timer');
 const pauseBtn = document.getElementById('pauseBtn');
+const pauseIcon = document.getElementById('pauseIcon');
+const pauseLabel = document.getElementById('pauseLabel');
 const resetBtn = document.getElementById('resetBtn');
 const statsBtn = document.getElementById('statsBtn');
 const gameOverModal = document.getElementById('gameOver');
@@ -49,30 +61,88 @@ const soundToggle = document.getElementById('soundToggle');
 const gamesPlayedDisplay = document.getElementById('gamesPlayed');
 const totalApplesDisplay = document.getElementById('totalApples');
 const bestTimeDisplay = document.getElementById('bestTime');
-const extendedStats = document.querySelector('.extended-stats');
 const infoToggle = document.getElementById('infoToggle');
-const infoSidebar = document.getElementById('infoSidebar');
+const statsModal = document.getElementById('statsModal');
+const infoModal = document.getElementById('infoModal');
+const modalCloseButtons = document.querySelectorAll('[data-close-modal]');
+const controls = document.querySelector('.controls');
+const gameStage = document.querySelector('.game-stage');
+const pausedOverlay = document.getElementById('pausedOverlay');
+
+function resizeCanvas() {
+    const displayWidth = Math.floor(Math.min(canvas.parentElement.clientWidth - 2, 640));
+    const canvasTop = canvas.getBoundingClientRect().top;
+    const controlsHeight = controls ? controls.getBoundingClientRect().height : 0;
+    const displayHeight = Math.floor(window.innerHeight - canvasTop - controlsHeight - 40);
+    const safeSize = Math.max(Math.min(displayWidth, displayHeight, 640), 180);
+    const pixelRatio = window.devicePixelRatio || 1;
+    const renderedSize = Math.floor(safeSize * pixelRatio);
+
+    canvas.width = renderedSize;
+    canvas.height = renderedSize;
+    canvas.style.width = safeSize + 'px';
+    canvas.style.height = safeSize + 'px';
+    gridSize = renderedSize / tileCount;
+}
+
+function unlockAudio() {
+    if (!soundEnabled) return;
+
+    if (!audioContext) {
+        audioContext = new (window.AudioContext || window.webkitAudioContext)();
+        masterGain = audioContext.createGain();
+        masterGain.gain.value = 0.12;
+        masterGain.connect(audioContext.destination);
+    }
+
+    if (audioContext.state === 'suspended') {
+        audioContext.resume();
+    }
+}
 
 // Initialize
+resizeCanvas();
 updateHighScoreDisplay();
 updateTheme();
 updateSoundIcon();
+updatePauseButton();
 updateStatisticsDisplay();
 
 // Event listeners
 window.addEventListener('keydown', handleKeyPress);
+window.addEventListener('keydown', unlockAudio);
+window.addEventListener('pointerdown', unlockAudio);
+window.addEventListener('resize', resizeCanvas);
+window.addEventListener('keydown', handleModalKeyPress);
 pauseBtn.addEventListener('click', togglePause);
 resetBtn.addEventListener('click', resetGame);
 statsBtn.addEventListener('click', toggleStats);
 themeToggle.addEventListener('click', toggleTheme);
 soundToggle.addEventListener('click', toggleSound);
 infoToggle.addEventListener('click', toggleInfo);
+modalCloseButtons.forEach(function(button) {
+    button.addEventListener('click', function() {
+        closeModal(button.getAttribute('data-close-modal'));
+    });
+});
+statsModal.addEventListener('click', function(e) {
+    if (e.target === statsModal) closeModal('statsModal');
+});
+infoModal.addEventListener('click', function(e) {
+    if (e.target === infoModal) closeModal('infoModal');
+});
 
 function handleKeyPress(e) {
-    if (!gameRunning || gamePaused) return;
-    
     const key = e.key ? e.key.toLowerCase() : '';
     const code = e.code || '';
+
+    if (code === 'Space' || key === ' ') {
+        e.preventDefault();
+        togglePause();
+        return;
+    }
+
+    if (!gameRunning || gamePaused) return;
     
     // Handle arrow keys
     if (key === 'arrowup' || code === 'ArrowUp') {
@@ -123,7 +193,9 @@ function togglePause() {
     if (!gameRunning) return;
     
     gamePaused = !gamePaused;
-    pauseBtn.textContent = gamePaused ? 'Resume' : 'Pause';
+    updatePauseButton();
+    pausedOverlay.classList.toggle('hidden', !gamePaused);
+    gameStage.classList.toggle('paused', gamePaused);
     
     if (gamePaused) {
         pausedTime = Date.now();
@@ -133,11 +205,64 @@ function togglePause() {
 }
 
 function toggleStats() {
-    extendedStats.classList.toggle('hidden');
+    toggleModal(statsModal);
 }
 
 function toggleInfo() {
-    infoSidebar.classList.toggle('hidden');
+    toggleModal(infoModal);
+}
+
+function toggleModal(modal) {
+    if (!modal) return;
+
+    if (modal.classList.contains('hidden')) {
+        openModal(modal);
+    } else {
+        closeModal(modal.id);
+    }
+}
+
+function updatePauseButton() {
+    pauseIcon.textContent = gamePaused ? '▶' : '⏸';
+    pauseLabel.textContent = gamePaused ? 'Resume' : 'Pause';
+    pauseBtn.setAttribute('aria-label', gamePaused ? 'Resume game' : 'Pause game');
+}
+
+function closeModal(modalId) {
+    var modal = document.getElementById(modalId);
+    if (!modal || modal.classList.contains('hidden')) return;
+
+    modal.classList.add('hidden');
+    if (openManagedModals > 0) {
+        openManagedModals--;
+    }
+
+    if (openManagedModals === 0 && modalPausedGame) {
+        modalPausedGame = false;
+        togglePause();
+    }
+}
+
+function handleModalKeyPress(e) {
+    if (e.key !== 'Escape') return;
+    if (!statsModal.classList.contains('hidden')) {
+        closeModal('statsModal');
+    }
+    if (!infoModal.classList.contains('hidden')) {
+        closeModal('infoModal');
+    }
+}
+
+function openModal(modal) {
+    if (!modal || !modal.classList.contains('hidden')) return;
+
+    if (openManagedModals === 0 && gameRunning && !gamePaused) {
+        modalPausedGame = true;
+        togglePause();
+    }
+
+    openManagedModals++;
+    modal.classList.remove('hidden');
 }
 
 function toggleTheme() {
@@ -160,6 +285,9 @@ function toggleSound() {
     soundEnabled = !soundEnabled;
     localStorage.setItem('soundEnabled', soundEnabled);
     updateSoundIcon();
+    if (soundEnabled) {
+        unlockAudio();
+    }
 }
 
 function updateSoundIcon() {
@@ -168,28 +296,36 @@ function updateSoundIcon() {
 
 function playSound(type) {
     if (!soundEnabled) return;
-    
-    // Create simple beep sounds using Web Audio API
-    const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+
+    unlockAudio();
+    if (!audioContext || !masterGain) return;
+
     const oscillator = audioContext.createOscillator();
     const gainNode = audioContext.createGain();
-    
+
     oscillator.connect(gainNode);
-    gainNode.connect(audioContext.destination);
-    
+    gainNode.connect(masterGain);
+
+    const now = audioContext.currentTime;
+
     if (type === 'eat') {
-        oscillator.frequency.value = 800;
-        gainNode.gain.setValueAtTime(0.3, audioContext.currentTime);
-        gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.1);
-        oscillator.start(audioContext.currentTime);
-        oscillator.stop(audioContext.currentTime + 0.1);
+        oscillator.type = 'triangle';
+        oscillator.frequency.setValueAtTime(700, now);
+        oscillator.frequency.exponentialRampToValueAtTime(1100, now + 0.08);
+        gainNode.gain.setValueAtTime(0.001, now);
+        gainNode.gain.exponentialRampToValueAtTime(1, now + 0.01);
+        gainNode.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+        oscillator.start(now);
+        oscillator.stop(now + 0.14);
     } else if (type === 'die') {
-        oscillator.frequency.setValueAtTime(400, audioContext.currentTime);
-        oscillator.frequency.linearRampToValueAtTime(100, audioContext.currentTime + 0.3);
-        gainNode.gain.setValueAtTime(0.3, audioContext.currentTime);
-        gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.3);
-        oscillator.start(audioContext.currentTime);
-        oscillator.stop(audioContext.currentTime + 0.3);
+        oscillator.type = 'sawtooth';
+        oscillator.frequency.setValueAtTime(320, now);
+        oscillator.frequency.exponentialRampToValueAtTime(90, now + 0.35);
+        gainNode.gain.setValueAtTime(0.001, now);
+        gainNode.gain.exponentialRampToValueAtTime(1, now + 0.01);
+        gainNode.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+        oscillator.start(now);
+        oscillator.stop(now + 0.38);
     }
 }
 
@@ -443,6 +579,12 @@ function updateTimer() {
 }
 
 function resetGame() {
+    if (gameLoopTimeoutId) {
+        clearTimeout(gameLoopTimeoutId);
+        gameLoopTimeoutId = null;
+    }
+
+    resizeCanvas();
     snake = [{ x: 10, y: 10, progress: 0 }];
     apple = generateAppleWithType();
     direction = { x: 1, y: 0 };
@@ -450,12 +592,15 @@ function resetGame() {
     score = 0;
     gameRunning = true;
     gamePaused = false;
+    openManagedModals = 0;
+    modalPausedGame = false;
     particles = [];
     startTime = Date.now();
     pausedTime = 0;
     pauseBtn.textContent = 'Pause';
+    pausedOverlay.classList.add('hidden');
+    gameStage.classList.remove('paused');
     gameOverModal.classList.add('hidden');
-    extendedStats.classList.add('hidden');
     scoreDisplay.textContent = '0';
     lengthDisplay.textContent = '1';
     timerDisplay.textContent = '00:00';
@@ -517,7 +662,7 @@ function gameLoop() {
     
     if (gameRunning) {
         const speed = getGameSpeed();
-        setTimeout(gameLoop, speed);
+        gameLoopTimeoutId = setTimeout(gameLoop, speed);
     }
 }
 

@@ -6,7 +6,7 @@
     <title>Snake Game</title>
     <link rel="stylesheet" href="styles.css">
 </head>
-<body>
+<body class="dark-theme">
     <div class="wrapper">
         <div class="container">
             <div class="header">
@@ -38,30 +38,28 @@
                 </div>
             </div>
 
-            <div class="extended-stats hidden">
-                <div class="stat-item">
-                    <span>Games Played:</span>
-                    <span id="gamesPlayed">0</span>
-                </div>
-                <div class="stat-item">
-                    <span>Total Apples:</span>
-                    <span id="totalApples">0</span>
-                </div>
-                <div class="stat-item">
-                    <span>Best Time:</span>
-                    <span id="bestTime">00:00</span>
-                </div>
-            </div>
         </div>
 
-        <canvas id="gameCanvas" width="400" height="400"></canvas>
+        <div class="game-stage">
+            <canvas id="gameCanvas" width="400" height="400"></canvas>
+            <div id="pausedOverlay" class="paused-overlay hidden">PAUSED</div>
+        </div>
         
         <div class="controls">
-            <p>Use arrow keys or WASD to control the snake</p>
+            <p>Use arrow keys or WASD to control the snake. Press Space or Pause to pause.</p>
             <div class="button-group">
-                <button id="pauseBtn">Pause</button>
-                <button id="resetBtn">Reset Game</button>
-                <button id="statsBtn">Stats</button>
+                <button id="pauseBtn" class="action-btn" type="button">
+                    <span class="btn-icon" id="pauseIcon">⏸</span>
+                    <span class="btn-label" id="pauseLabel">Pause</span>
+                </button>
+                <button id="resetBtn" class="action-btn" type="button">
+                    <span class="btn-icon">↻</span>
+                    <span class="btn-label">Reset</span>
+                </button>
+                <button id="statsBtn" class="action-btn" type="button">
+                    <span class="btn-icon">📊</span>
+                    <span class="btn-label">Stats</span>
+                </button>
             </div>
         </div>
 
@@ -76,52 +74,68 @@
         </div>
         </div>
 
-        <div class="sidebar hidden" id="infoSidebar">
-            <div class="sidebar-content">
-                <h3>How to Play</h3>
-                <ul class="instructions">
-                    <li>Use ⬅️⬆️➡️⬇️ or WASD to move</li>
-                    <li>Eat apples to grow and score</li>
-                    <li>Avoid hitting yourself</li>
-                    <li>Game speeds up as you eat</li>
-                    <li>Pause anytime</li>
-                </ul>
-
-                <h3>Apple Values</h3>
-                <div class="apple-info">
-                    <div class="apple-item">
-                        <span class="apple-circle red"></span>
-                        <span class="apple-points">1 pt</span>
+        <div id="statsModal" class="modal hidden">
+            <div class="modal-content modal-panel">
+                <button class="modal-close" type="button" data-close-modal="statsModal" aria-label="Close stats">×</button>
+                <h2>Statistics</h2>
+                <div class="modal-stats">
+                    <div class="stat-item">
+                        <span>Games Played:</span>
+                        <span id="gamesPlayed">0</span>
                     </div>
-                    <div class="apple-item">
-                        <span class="apple-circle gold"></span>
-                        <span class="apple-points">2 pts</span>
+                    <div class="stat-item">
+                        <span>Total Apples:</span>
+                        <span id="totalApples">0</span>
                     </div>
-                    <div class="apple-item">
-                        <span class="apple-circle purple"></span>
-                        <span class="apple-points">3 pts</span>
+                    <div class="stat-item">
+                        <span>Best Time:</span>
+                        <span id="bestTime">00:00</span>
                     </div>
                 </div>
+            </div>
+        </div>
 
-                <h3>Game Features</h3>
-                <ul class="features">
-                    <li>🌙 Dark Mode Toggle</li>
-                    <li>🔊 Sound Effects</li>
-                    <li>📊 Statistics</li>
-                    <li>💾 Save High Score</li>
-                    <li>⏸️ Pause/Resume</li>
-                </ul>
+        <div id="infoModal" class="modal hidden">
+            <div class="modal-content modal-panel modal-panel-condensed">
+                <button class="modal-close" type="button" data-close-modal="infoModal" aria-label="Close instructions">×</button>
+                <h2>How to Play</h2>
+                <div class="modal-scroll">
+                    <ul class="instructions">
+                        <li>Use ⬅️⬆️➡️⬇️ or WASD to move</li>
+                        <li>Eat apples to grow and score</li>
+                        <li>Avoid hitting yourself</li>
+                        <li>Game speeds up as you eat</li>
+                        <li>Pause anytime</li>
+                    </ul>
+
+                    <h3>Apple Values</h3>
+                    <div class="apple-info">
+                        <div class="apple-item">
+                            <span class="apple-circle red"></span>
+                            <span class="apple-points">1 pt</span>
+                        </div>
+                        <div class="apple-item">
+                            <span class="apple-circle gold"></span>
+                            <span class="apple-points">2 pts</span>
+                        </div>
+                        <div class="apple-item">
+                            <span class="apple-circle purple"></span>
+                            <span class="apple-points">3 pts</span>
+                        </div>
+                    </div>
+
+                    <h3>Game Features</h3>
+                    <ul class="features">
+                        <li>🌙 Dark Mode Toggle</li>
+                        <li>🔊 Sound Effects</li>
+                        <li>📊 Statistics</li>
+                        <li>💾 Save High Score</li>
+                        <li>⏸️ Pause/Resume</li>
+                    </ul>
+                </div>
             </div>
         </div>
     </div>
-
-    <!-- Sound effects (silent on load, will be unmuted by user) -->
-    <audio id="eatSound" preload="auto">
-        <source src="data:audio/wav;base64,UklGRiYAAABXQVZFZm10IBAAAAABAAEAQB8AAAB9AAACABAAZGF0YQIAAAAAAA==" type="audio/wav">
-    </audio>
-    <audio id="dieSound" preload="auto">
-        <source src="data:audio/wav;base64,UklGRiYAAABXQVZFZm10IBAAAAABAAEAQB8AAAB9AAACABAAZGF0YQIAAAAAAA==" type="audio/wav">
-    </audio>
 
     <script src="script.js"></script>
 </body>
