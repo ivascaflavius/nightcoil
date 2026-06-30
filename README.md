@@ -7,6 +7,7 @@ A classic snake game built with vanilla HTML, CSS, and JavaScript. Eat apples to
 1. **Clone or download** this repository
 2. Open [index.html](./index.html) in your web browser
 3. Start playing!
+4. Or play it online: [GitHub Pages](https://ivascaflavius.github.io/snake/)
 
 ## 📋 Game Rules
 
@@ -69,6 +70,7 @@ Since this project uses vanilla HTML/CSS/JavaScript with no build dependencies:
 2. Navigate to the folder
 3. Open `index.html` in your web browser
 4. Start playing!
+5. Or visit the live version: [https://ivascaflavius.github.io/snake/](https://ivascaflavius.github.io/snake/)
 
 **That's it!** No installation, no build tools, no dependencies needed.
 
