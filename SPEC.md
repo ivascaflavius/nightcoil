@@ -49,12 +49,46 @@ Eating again within 24 steps raises the multiplier by one, up to ×5. It counts 
 
 `#daily-2026-12-24` and `#maze-k3x9-normal-open` open exactly that garden. Share is offered after a Daily or Maze game.
 
+## Controls
+
+- **Touch:** swipe anywhere on the play screen. A swipe counts after 20 px, while the finger still moves, and one long path can hold several turns. An arrow pad is also there, on the right, on the left or off; a thumb may slide across it.
+- **Keyboard:** arrows or WASD, Space or P pauses, Escape goes back. **Mouse:** drag.
+- Back on Android pauses, closes a dialog or returns to the menu before it leaves.
+- After a pause the snake waits for the next turn. The game pauses by itself when the page is hidden.
+
+## Look
+
+- A garden at night: dark teal lawn, glowing fruit, fireflies, a bright green snake. By day: a light lawn and a blue snake. Automatic follows the device.
+- Everything is drawn on a canvas from CSS variables. The lawn and hedges are drawn once and kept.
+- Upright screens stack score, garden and pad. Wide ones put them side by side.
+- The menu shows a small garden where the computer plays. It sleeps after 40 seconds without a touch.
+- With reduced motion there are no sparks, fireflies or moving menu.
+- Font: Fredoka, kept in the repository.
+
+## Sound
+
+Made in code. Each fruit in a combo sounds a note higher. Quiet music, only while playing. Two volumes and Mute.
+
+## Languages
+
+English and Romanian, from the device or Settings. All wording is in `js/text/`.
+
+## Saved on the device
+
+`snake.settings.v1` and `snake.records.v1`. Records from the first version of the game are carried over as Classic, Normal, Open. The last 60 daily gardens are kept.
+
 ## Files
 
 | File | Job |
 |---|---|
 | `js/rules.js` | The whole game as `reduce(state, action)`. No screen, clock or `Math.random()` |
 | `js/bot.js` | A computer player, for the menu and the tests |
+| `js/main.js` | Screens, dialogs and the clock |
+| `js/garden.js` | All drawing |
+| `js/controls.js` | Swipes, arrow pad, keys |
+| `js/audio.js` | Effects and music |
+| `js/settings.js` | Reading and saving on the device |
+| `js/navigation.js`, `js/phone.js` | Back button, keeping the screen lit |
 | `js/records.js` | Best scores, totals, days and links. Pure |
 
 ## Testing

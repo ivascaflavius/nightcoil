@@ -1,0 +1,462 @@
+// main.js
+// Screens, dialogs and the clock. The rules live in rules.js, the drawing in
+// garden.js, the words in text.js.
+
+import { APP_VERSION } from './version.js';
+import { T, LANGUAGES, language } from './text.js';
+import { getRecords, getSettings, saveRecords, saveSettings } from './settings.js';
+import { COMBO_STEPS, EDGES, MAZE_FRUIT, MODES, SLOW_STEPS, SPEEDS, createState, reduce, stepMs, timeLeft } from './rules.js';
+import { addGame, bestFor, dayOf, fromLink, toLink } from './records.js';
+import { chooseTurn } from './bot.js';
+import { createGarden, drawFruit, readColours } from './garden.js';
+import { keyDirection, onPad, onSwipe } from './controls.js';
+import { createNavigation } from './navigation.js';
+import { keepAwake, preventAccidents, watchTouches } from './phone.js';
+import { playSound, setMusic, startAudio, updateSound } from './audio.js';
+
+const PROFILE = 'https://github.com/ivascaflavius';
+const REPOSITORY = `${PROFILE}/snake`;
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+const mouse = matchMedia('(hover: hover) and (pointer: fine)');
+
+let screen = 'menu'; // menu | play
+let dialog = null; // pause | how | over | settings | records | about
+let shown = null; // the dialog on screen, which only slides in once
+let state = null;
+let waiting = false; // after a pause: the snake stays until the next turn
+let linked = null; // a garden opened from a link
+let result = null; // of the game just finished
+
+// ---- Building blocks ----
+
+function h(tag, props = {}, ...children) {
+  const el = document.createElement(tag);
+  for (const [name, value] of Object.entries(props)) {
+    if (name.startsWith('on')) el.addEventListener(name.slice(2), value);
+    else el.setAttribute(name, value);
+  }
+  el.append(...children.flat(Infinity).filter((c) => c || c === 0));
+  return el;
+}
+const button = (label, onclick, kind = '') => h('button', { type: 'button', class: `btn ${kind}`, onclick }, label);
+const link = (label, href) => h('a', { class: 'btn quiet', href, target: '_blank', rel: 'noopener' }, label);
+function svg(size, ...paths) {
+  const el = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  el.setAttribute('viewBox', `0 0 ${size} ${size}`);
+  el.setAttribute('aria-hidden', 'true');
+  for (const d of paths) el.appendChild(document.createElementNS('http://www.w3.org/2000/svg', 'path')).setAttribute('d', d);
+  return el;
+}
+const pick = (label, names, options, chosen, choose) => h('div', { class: 'pick', role: 'group', 'aria-label': label },
+  options.map((id) => h('button', { type: 'button', 'aria-pressed': String(id === chosen), onclick: () => choose(id) }, names[id])));
+const option = (label, names, options, chosen, choose, kind = '') => h('div', { class: `option ${kind}` }, h('span', {}, label), pick(label, names, options, chosen, choose));
+
+const clock = (ms) => { const s = Math.floor(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+const dayName = (day) => new Intl.DateTimeFormat(language, { day: 'numeric', month: 'long' }).format(new Date(`${day}T12:00`));
+const today = () => dayOf(new Date());
+
+// ---- The chosen game ----
+
+function chosen() {
+  const { mode, speed, edges } = getSettings();
+  return { mode, speed, edges, day: mode === 'daily' ? today() : null, ...linked };
+}
+function choose(change) { linked = null; saveSettings(change); playSound('tap'); render(); }
+
+function openLink() {
+  const found = fromLink(location.hash);
+  if (!found) return;
+  linked = found;
+  saveSettings({ mode: found.mode, ...(found.speed && { speed: found.speed, edges: found.edges }) });
+  history.replaceState(history.state, '', location.pathname + location.search); // a reload then starts as usual
+}
+
+function play() {
+  if (!getSettings().explained) { open('how'); return; }
+  state = createState({ seed: Math.floor(Math.random() * 2 ** 32), ...chosen() });
+  waiting = false;
+  result = null;
+  garden.reset();
+  go('play');
+}
+
+// ---- The play screen, built once: it changes with every step ----
+
+const board = h('canvas', { role: 'img', 'aria-label': T.garden });
+const garden = createGarden(board);
+const hud = {
+  score: h('span', {}), best: h('small', {}), goal: h('div', { class: 'goal' }),
+  combo: h('div', { class: 'effect' }, h('span', {}), h('i')), slow: h('div', { class: 'effect slow' }, h('span', {}, T.slow), h('i')),
+  hint: h('div', { class: 'hint', 'aria-live': 'polite' }),
+};
+const ARROW = 'M12 5 21 18H3z';
+const pad = h('div', { class: 'pad', role: 'group', 'aria-label': T.pad }, ['up', 'left', 'right', 'down'].map((dir) => {
+  const arrow = svg(24, ARROW);
+  arrow.style.rotate = { up: '0deg', left: '-90deg', right: '90deg', down: '180deg' }[dir];
+  return h('button', { type: 'button', 'data-dir': dir, 'aria-label': T.directions[dir] }, arrow);
+}));
+const stage = h('div', { class: 'stage', onclick: () => { if (performance.now() - lastTurn > 400) begin(); } }, board, hud.hint);
+const playScreen = h('div', { class: 'play' },
+  h('div', { class: 'bar' },
+    h('div', { class: 'score' }, hud.score, hud.best), hud.goal,
+    button(T.pause, () => pause(), 'quiet')),
+  h('div', { class: 'effects' }, hud.combo, hud.slow),
+  stage, pad);
+
+// Only touches the page where something changed.
+const put = (el, text) => { if (el.textContent !== text) el.textContent = text; };
+function effect(el, on, left) {
+  el.classList.toggle('on', on);
+  if (on) el.lastChild.style.setProperty('--left', left);
+}
+
+function updateHud() {
+  const best = Math.max(bestFor(getRecords(), state), state.score);
+  put(hud.score, String(state.score));
+  put(hud.best, `${T.best} ${best}`);
+  const [main, more] = state.mode === 'rush' ? [clock(timeLeft(state) + 999), '']
+    : state.mode === 'maze' ? [T.mazeLevel(state.level), T.toGo(MAZE_FRUIT - state.levelEaten)]
+      : state.mode === 'daily' ? [T.modes.daily, dayName(state.day)] : [`${T.length} ${state.snake.length}`, ''];
+  const goal = `${main}|${more}`;
+  if (hud.goal.dataset.now !== goal) { hud.goal.dataset.now = goal; hud.goal.replaceChildren(main, ...(more ? [h('span', {}, more)] : [])); }
+  hud.goal.classList.toggle('hurry', state.mode === 'rush' && timeLeft(state) < 10000);
+  effect(hud.combo, state.combo > 1, state.comboLeft / COMBO_STEPS);
+  if (state.combo > 1) put(hud.combo.firstChild, T.combo(state.combo));
+  effect(hud.slow, state.slowLeft > 0, state.slowLeft / SLOW_STEPS);
+  hud.hint.hidden = !(state.status === 'ready' || waiting);
+  if (!hud.hint.hidden) {
+    const start = mouse.matches ? T.readyKeys : T.readyTouch;
+    hud.hint.replaceChildren(...(state.mode === 'maze' && state.status === 'ready' ? [h('b', {}, T.mazeLevel(state.level))] : []), start);
+  }
+}
+
+// ---- The clock ----
+
+let running = 0; // the animation frame asked for
+let before = 0;
+let saved = 0; // time gone by since the last step
+let lastTurn = 0;
+let deafUntil = 0; // a swipe that finished one maze mustn't start the next
+
+const moving = () => screen === 'play' && !dialog && !document.hidden && state.status === 'playing' && !waiting;
+const progress = () => (state.status === 'playing' ? Math.min(1, saved / stepMs(state)) : 1);
+
+function wake() { if (!running) { before = performance.now(); running = requestAnimationFrame(frame); } }
+
+function frame(now) {
+  running = 0;
+  const gone = Math.min(100, now - before); // after a hiccup, don't rush to catch up
+  before = now;
+  if (moving()) {
+    saved += gone;
+    while (moving() && saved >= stepMs(state)) { saved -= stepMs(state); advance(now); }
+  }
+  if (screen === 'play') garden.draw(state, progress(), now);
+  if (moving() || (screen === 'play' && garden.busy())) running = requestAnimationFrame(frame);
+}
+
+function advance(now) {
+  state = reduce(state, { type: 'step' });
+  garden.react(state.events, state, now);
+  for (const e of state.events) {
+    if (e.type === 'eat') playSound(e.fruit, e.combo);
+    if (e.type === 'level') { playSound('level'); saved = 0; deafUntil = now + 500; }
+    if (e.type === 'over') finish();
+  }
+  updateHud();
+}
+
+function finish() {
+  const { records, isBest } = addGame(getRecords(), state);
+  saveRecords(records);
+  const finished = state;
+  const died = !['time', 'full'].includes(state.cause);
+  result = { isBest };
+  playSound(died && !isBest ? 'over' : isBest ? 'best' : 'level');
+  if (died) navigator.vibrate?.(60);
+  // A moment to see what happened, and for the thumb to stop.
+  setTimeout(() => { if (state === finished && screen === 'play') open('over'); }, 750);
+}
+
+function begin() {
+  if (screen !== 'play' || dialog || performance.now() < deafUntil) return;
+  if (waiting) waiting = false;
+  else if (state.status === 'ready') state = reduce(state, { type: 'start' });
+  else return;
+  updateHud();
+  wake();
+}
+
+function steer(dir) {
+  if (screen !== 'play' || dialog || state.status === 'over' || performance.now() < deafUntil) return;
+  lastTurn = performance.now();
+  state = reduce(state, { type: 'turn', dir });
+  if (waiting || !running) { waiting = false; updateHud(); wake(); }
+}
+
+// ---- The menu's own little garden, where the computer plays ----
+
+const heroBoard = h('canvas', { 'aria-hidden': 'true' });
+const hero = h('div', { class: 'hero' }, heroBoard);
+const heroGarden = createGarden(heroBoard);
+let demo = null;
+let demoFrame = 0;
+let demoUntil = 0;
+
+function planDemo() {
+  const { clientWidth: wide, clientHeight: high } = hero;
+  if (screen !== 'menu' || high < 90 || wide < 200) { hero.style.visibility = 'hidden'; demo = null; return; }
+  hero.style.visibility = '';
+  const cell = Math.max(20, Math.min(30, wide / 15));
+  const size = { w: Math.max(9, Math.floor(wide / cell) - 1), h: Math.max(3, Math.min(13, Math.floor(high / cell) - 1)) };
+  const { mode, edges } = getSettings();
+  if (!demo || demo.w !== size.w || demo.h !== size.h || demo.mode !== mode || demo.asked !== edges) {
+    demo = { ...createState({ mode, edges, day: today(), seed: Math.floor(Math.random() * 1e9), ...size }), asked: edges };
+    for (let i = 0; i < 25; i++) demo = stepDemo(demo);
+  }
+  heroGarden.resize(wide, high, size);
+  heroGarden.draw(demo, 1, 1000);
+  playDemo();
+}
+function stepDemo(d) {
+  if (d.status === 'over' || d.snake.length > d.w * d.h * 0.4) return { ...createState({ ...d, edges: d.asked, seed: d.seed + 1 }), asked: d.asked };
+  return reduce(reduce(d, { type: 'turn', dir: chooseTurn(d) }), { type: 'step' });
+}
+function playDemo() {
+  cancelAnimationFrame(demoFrame);
+  if (calm.matches || !demo || screen !== 'menu' || dialog) return;
+  let last = performance.now();
+  let gone = 0;
+  const tick = (now) => {
+    // Left alone it goes to sleep, so an idle menu uses no battery.
+    if (!demo || screen !== 'menu' || dialog || document.hidden || now > demoUntil) return;
+    gone += Math.min(100, now - last);
+    last = now;
+    while (gone >= 170) { gone -= 170; demo = stepDemo(demo); heroGarden.react(demo.events, demo, now); }
+    heroGarden.draw(demo, gone / 170, now);
+    demoFrame = requestAnimationFrame(tick);
+  };
+  demoFrame = requestAnimationFrame(tick);
+}
+function stirDemo() {
+  const asleep = performance.now() > demoUntil;
+  demoUntil = performance.now() + 40000;
+  if (asleep) playDemo();
+}
+
+// ---- Screens ----
+
+const ICONS = {
+  classic: ['M5 21h11a5 5 0 0 0 0-10h-4a4 4 0 0 1 0-8h9', 'M23 3h.1'],
+  daily: ['M5 6h18v17H5z', 'M5 12h18M10 3v5M18 3v5', 'M14 17.5h.1'],
+  rush: ['M14 7a9 9 0 1 0 .1 0', 'M14 11v5l3 2M11 3h6'],
+  maze: ['M4 4h20v20H4', 'M4 10v14M10 4v13h8v-6'],
+};
+
+const screens = {
+  menu: () => {
+    const game = chosen();
+    const { mode } = game;
+    const { days } = getRecords();
+    const best = bestFor(getRecords(), game);
+    const info = mode === 'daily' ? T.modeInfo.daily(dayName(game.day), days[game.day]?.tries || 0) : T.modeInfo[mode];
+    return h('div', { class: 'menu' },
+      h('h1', {}, T.title), hero,
+      h('div', { class: 'panel' },
+        h('div', { class: 'modes' }, MODES.map((id) => h('button', { type: 'button', class: 'mode', 'aria-pressed': String(id === mode), onclick: () => choose({ mode: id }) }, svg(28, ...ICONS[id]), h('span', {}, T.modes[id])))),
+        h('div', { class: 'about-mode soft' }, h('p', {}, info, best > 0 && ` ${T.best}: ${best}.`)),
+        h('div', { class: `options${mode === 'classic' || mode === 'maze' ? '' : ' none'}` },
+          option(T.speed, T.speeds, SPEEDS, game.speed, (speed) => choose({ speed })),
+          option(T.edges, T.edgeNames, EDGES, game.edges, (edges) => choose({ edges }))),
+        button(T.play, play, 'go'),
+        h('div', { class: 'row' },
+          button(T.records, () => open('records'), 'quiet'),
+          button(T.settings, () => open('settings'), 'quiet'),
+          button(T.about, () => open('about'), 'quiet'))));
+  },
+  play: () => {
+    playScreen.className = `play pad-${getSettings().pad}`;
+    return playScreen;
+  },
+};
+
+// ---- Dialogs ----
+
+function mute() {
+  const { muted } = getSettings();
+  const el = button(T.mute, () => { saveSettings({ muted: !muted }); updateSound(); render(); }, 'quiet');
+  el.setAttribute('aria-pressed', String(muted));
+  if (muted) el.style.boxShadow = 'inset 0 0 0 2px var(--go)';
+  return h('div', { class: 'row' }, el);
+}
+const volumes = () => Object.entries(T.volumes).map(([id, label]) => h('label', { class: 'volume' }, h('span', {}, label), h('input', {
+  type: 'range', min: 0, max: 100, step: 5, value: getSettings()[id],
+  oninput: (e) => { saveSettings({ [id]: Number(e.target.value) }); updateSound(); },
+  onchange: () => { if (id === 'sound') playSound('tap'); },
+})));
+const facts = (list) => h('dl', { class: 'facts' }, list.map(([name, value]) => [h('dt', { class: 'soft' }, name), h('dd', {}, String(value))]));
+
+function fruitPicture(type) {
+  const el = h('canvas', { width: 72, height: 72 });
+  drawFruit(el.getContext('2d'), type, 36, 38, 26, readColours());
+  return el;
+}
+
+async function share(e) {
+  const url = location.origin + location.pathname + toLink(state);
+  const text = state.mode === 'daily' ? T.shareDaily(dayName(state.day), state.score) : T.shareMaze(state.score);
+  const el = e.currentTarget;
+  try {
+    if (navigator.share) await navigator.share({ text, url });
+    else { await navigator.clipboard.writeText(`${text} ${url}`); el.textContent = T.copied; }
+  } catch (err) { /* closed without sharing, or not allowed */ }
+}
+
+function recordList() {
+  const { best, days, games, fruit, longestSnake, longestTime } = getRecords();
+  if (!games) return [h('p', { class: 'soft' }, T.noRecords)];
+  const names = Object.entries(best).sort(([a], [b]) => a.localeCompare(b)).map(([key, score]) => {
+    const [mode, speed, edges] = key.split('.');
+    return T.modes[mode] && [[T.modes[mode], T.speeds[speed], T.edgeNames[edges]].filter(Boolean).join(', '), score];
+  }).filter(Boolean);
+  const recent = Object.entries(days).sort(([a], [b]) => (a < b ? 1 : -1)).slice(0, 7).map(([day, d]) => [`${T.modes.daily}, ${dayName(day)}`, d.best]);
+  return [facts([[T.games, games], [T.fruitEaten, fruit], [T.longestSnake, longestSnake], [T.longestTime, clock(longestTime * 1000)]]),
+    names.length + recent.length > 0 && h('h2', { style: 'font-size:1.2rem' }, T.best), facts([...names, ...recent])];
+}
+
+const dialogs = {
+  pause: () => ({
+    title: T.paused,
+    body: [mute(), h('div', { class: 'row' }, button(T.how, () => open('how'), 'quiet'), button(T.settings, () => open('settings'), 'quiet'))],
+    end: [button(T.menu, () => go('menu'), 'quiet'), button(T.resume, close)],
+  }),
+  how: () => ({
+    title: T.how,
+    body: [
+      h('p', { class: 'left touch-only' }, T.rules.touch), h('p', { class: 'left mouse-only' }, T.rules.keys),
+      h('div', { class: 'lesson' }, Object.entries(T.fruit).map(([type, words]) => [fruitPicture(type), h('span', {}, words)])),
+      h('p', { class: 'left' }, T.rules.combo), h('p', { class: 'left' }, T.rules.edges),
+    ],
+    end: [screen === 'menu' && !getSettings().explained
+      ? button(T.start, () => { saveSettings({ explained: true }); play(); }) : button(T.close, close, 'quiet')],
+  }),
+  over: () => ({
+    title: state.cause === 'full' ? T.won : T.over,
+    body: [
+      h('p', { class: 'soft' }, T.causes[state.cause]),
+      h('p', { class: 'final', 'aria-label': `${T.score} ${state.score}` }, String(state.score)),
+      result.isBest ? h('p', { class: 'new-best' }, T.newBest) : h('p', { class: 'soft' }, `${T.best} ${bestFor(getRecords(), state)}`),
+      facts([[T.fruitEaten, state.eaten], [T.longestSnake, state.longest], [T.bestCombo, `×${Math.max(1, state.bestCombo)}`], [T.time, clock(state.time)]]),
+    ],
+    end: [button(T.menu, () => go('menu'), 'quiet'), toLink(state) && button(T.share, share, 'quiet'), button(T.again, play)],
+  }),
+  settings: () => ({
+    title: T.settings,
+    body: [
+      option(T.language, LANGUAGES, Object.keys(LANGUAGES), language, (id) => { saveSettings({ language: id }); location.reload(); }, screen === 'play' ? 'gone' : ''),
+      option(T.theme, T.themes, Object.keys(T.themes), getSettings().theme, (theme) => { saveSettings({ theme }); applyTheme(); render(); }),
+      option(T.pad, T.pads, Object.keys(T.pads), getSettings().pad, (id) => { saveSettings({ pad: id }); render(); }, 'touch-only'),
+      ...volumes(), mute(),
+    ].filter((el) => !el.classList.contains('gone')), // changing the language reloads, which would end the game
+  }),
+  records: () => ({ title: T.records, body: recordList() }),
+  about: () => ({
+    title: T.about,
+    body: [h('p', {}, T.author), h('div', { class: 'row' }, link(T.profile, PROFILE), link(T.source, REPOSITORY)), button(T.how, () => open('how'), 'quiet'),
+      h('p', {}, T.privacy), h('p', {}, T.credits), h('p', {}, T.license), h('p', { class: 'soft' }, T.version(APP_VERSION))],
+  }),
+};
+
+// ---- Showing it ----
+
+function render() {
+  const app = document.getElementById('app');
+  const overlay = document.getElementById('overlay');
+  const focused = document.activeElement?.textContent;
+  const content = screens[screen]();
+  if (app.firstChild !== content) app.replaceChildren(content);
+  app.inert = !!dialog;
+  if (dialog) {
+    const { title, body = [], end = [button(T.close, close, 'quiet')] } = dialogs[dialog]();
+    const at = dialog === shown ? overlay.querySelector('.scroll')?.scrollTop : 0;
+    overlay.replaceChildren(h('div', { class: 'backdrop' }, h('div', { class: `sheet${dialog === shown ? ' steady' : ''}`, role: 'dialog', 'aria-modal': 'true', 'aria-label': title },
+      h('h2', {}, title), h('div', { class: 'scroll' }, body), h('div', { class: 'row' }, end))));
+    overlay.querySelector('.scroll').scrollTop = at;
+  } else overlay.replaceChildren();
+  // Redrawing replaces the button that was just used, so hand the focus on.
+  const buttons = [...(dialog ? overlay : app).querySelectorAll('button')];
+  if (screen === 'play' && !dialog) document.activeElement?.blur();
+  else (buttons.find((b) => b.textContent === focused) || (dialog && buttons.at(-1)))?.focus({ preventScroll: true });
+  shown = dialog;
+  const playing = screen === 'play' && !dialog;
+  keepAwake(playing ? 5 : 0);
+  setMusic(playing && state.status !== 'over');
+  navigation.refresh();
+  layout();
+}
+
+function layout() {
+  if (screen === 'play') {
+    garden.resize(stage.clientWidth, stage.clientHeight, state, 44);
+    updateHud();
+    garden.draw(state, progress(), performance.now());
+    wake();
+  } else planDemo();
+}
+
+function go(next) { screen = next; dialog = null; if (next === 'play') saved = 0; else state = null; render(); }
+function open(next) { dialog = next; render(); }
+// Out of a dialog: back to the pause it was opened from, or to the game.
+function close() {
+  if (screen === 'play' && ['how', 'settings'].includes(dialog)) { open('pause'); return; }
+  if (dialog === 'pause' && state.status === 'playing') waiting = true;
+  open(null);
+}
+function pause() { if (screen === 'play' && !dialog && state.status !== 'over') open('pause'); }
+
+function applyTheme() {
+  const { theme } = getSettings();
+  if (theme === 'auto') delete document.documentElement.dataset.theme;
+  else document.documentElement.dataset.theme = theme;
+  recolour();
+}
+function recolour() {
+  garden.recolour();
+  heroGarden.recolour();
+  document.querySelector('meta[name=theme-color]').content = getComputedStyle(document.documentElement).getPropertyValue('--back').trim();
+}
+
+const navigation = createNavigation({
+  where: () => ({ screen, dialog }),
+  act: (action) => { if (action === 'pause') pause(); else if (action === 'menu') go('menu'); else close(); },
+});
+
+document.documentElement.lang = language;
+openLink();
+applyTheme();
+preventAccidents();
+watchTouches();
+startAudio();
+onSwipe(playScreen, steer);
+onPad(pad, steer);
+new ResizeObserver(() => { if (screen === 'play') layout(); }).observe(stage);
+new ResizeObserver(() => { if (screen === 'menu') planDemo(); }).observe(hero);
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { recolour(); layout(); });
+// Not on 'blur', which also fires for a select, the developer tools or a
+// click on another window.
+document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); else if (screen === 'menu') playDemo(); });
+for (const type of ['pointerdown', 'pointermove', 'keydown']) document.addEventListener(type, stirDemo, { passive: true });
+window.addEventListener('hashchange', () => { openLink(); if (screen === 'menu') render(); });
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') { if (dialog === 'over') go('menu'); else if (dialog) close(); else pause(); return; }
+  if (screen !== 'play' || dialog) return;
+  const dir = keyDirection(e);
+  if (dir) { e.preventDefault(); if (!e.repeat) steer(dir); return; }
+  if ((e.code === 'Space' || e.code === 'KeyP') && !e.repeat) {
+    e.preventDefault();
+    if (state.status === 'ready' || waiting) begin(); else pause();
+  }
+});
+demoUntil = performance.now() + 40000;
+render();
+document.fonts?.ready.then(() => layout());
