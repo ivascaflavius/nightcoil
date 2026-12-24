@@ -1,6 +1,6 @@
 {
   "name": "nightcoil",
-  "version": "2.2.0",
+  "version": "2.3.0",
   "private": true,
   "license": "MIT",
   "description": "A snake game in a night garden, with five ways to play.",

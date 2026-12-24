@@ -55,19 +55,23 @@ Eating again within 24 steps raises the multiplier by one, up to ×5. It counts 
 - The speed is set by the level and never changes. Each bite is worth as many points as the level, so the levels share one best score per kind of edge.
 - Only apples: no combos, stars or grapes.
 - One colour, made of dots, four to a square. The snake jumps from square to square. Only beeps, no music.
-- The phone has a keypad, also with a mouse: 2, 4, 6 and 8 steer, 5 pauses, and a corner key turns whichever of its two ways fits. Swipes work too.
+- The phone has a keypad, also with a mouse: 2, 4, 6 and 8 steer, 5 pauses. The corner keys are only moulded in, not buttons. Swipes work too. Keys on a real keyboard press the ones on the phone, and 5 stays down while paused. Menu is a key of its own.
 - **The phone, screen, pictures and sounds are our own design.** They mustn't copy or name any real phone or maker, here or in the code.
 
 ## Controls
 
 - **Touch:** swipe anywhere on the play screen. A swipe counts after 20 px, while the finger still moves, and one long path can hold several turns. An arrow pad is also there, on the right, on the left or off; a thumb may slide across it.
-- **Keyboard:** arrows or WASD, Space or P pauses, Escape goes back. **Mouse:** drag.
+- **Keyboard:** arrows or WASD, Space or P pauses, Escape opens the menu. **Mouse:** drag.
 - Back on Android pauses, closes a dialog or returns to the menu before it leaves.
-- After a pause the snake waits for the next turn. The game pauses by itself when the page is hidden.
+- **Two kinds of pause.** Space (or 5 in Retro) is quick: the garden stays in view, nothing opens, and Space again goes on at once. Escape, Back and the Pause button open the menu with sound, settings and Main menu.
+- After the menu the snake waits for the next turn. The game pauses by itself when the page is hidden.
 
 ## Look
 
 - A garden at night: dark teal lawn, glowing fruit, fireflies, a bright green snake. By day: a light lawn and a blue snake. Automatic follows the device.
+- Behind it all is a garden like layers of cut paper: moon and stars or sun, hills, clipped trees, a flowering hedge, big leaves and mushrooms. It's dimmed while playing.
+- The snake has rounded turns and diamonds on its back, looks at the nearest fruit and blinks. Pebbles mark open edges, a hedge solid ones. In the name, a curled-up snake is the "o".
+- At open edges a part of the snake shows on the far side only while it's really crossing.
 - Everything is drawn on a canvas from CSS variables. The lawn and hedges are drawn once and kept.
 - Upright screens stack score, garden and pad. Wide ones put them side by side.
 - The menu shows a small garden where the computer plays. It sleeps after 40 seconds without a touch.
@@ -102,6 +106,7 @@ English and Romanian, from the device or Settings. All wording is in `js/text/`.
 | `js/main.js` | Screens, dialogs and the clock |
 | `js/garden.js` | All drawing |
 | `js/retro.js` | Retro's screen of dots |
+| `js/scene.js`, `js/logo.js` | The picture behind everything, and the name |
 | `js/controls.js` | Swipes, arrow pad, keys |
 | `js/audio.js` | Effects and music |
 | `js/settings.js` | Reading and saving on the device |

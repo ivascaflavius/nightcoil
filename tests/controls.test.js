@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { picture, dotsFor } from '../js/retro.js';
 import { createState } from '../js/rules.js';
-import { direction, keyDirection, keypadTurn } from '../js/controls.js';
+import { KEYPAD, direction, keyDirection } from '../js/controls.js';
 import { backAction } from '../js/navigation.js';
 
 test('a swipe goes the way it mostly points', () => {
@@ -23,9 +23,9 @@ test('Back never drops a game by accident', () => {
   assert.equal(backAction({ screen: 'play', dialog: 'over' }), 'menu');
 });
 
-test('corner keys turn whichever way fits', () => {
-  assert.deepEqual([keypadTurn(1, 'right'), keypadTurn(1, 'up'), keypadTurn(9, 'left'), keypadTurn(9, 'down')], ['up', 'left', 'down', 'right']);
-  assert.deepEqual([2, 4, 6, 8, 5].map((key) => keypadTurn(key, 'up')), ['up', 'left', 'right', 'down', undefined]);
+test('the keypad steers like a phone, the number pad like arrows', () => {
+  assert.equal(KEYPAD[2], 'up');
+  assert.equal(keyDirection({ code: 'Numpad8' }), 'up');
 });
 
 test('Retro joins the snake across an open edge, and stays on its screen', () => {

@@ -5,14 +5,16 @@
 <link rel="stylesheet" href="../style.css">
 <style>
   body { display: grid; place-items: center; }
-  h1 { position: absolute; font-size: 190px; font-weight: 700; line-height: 1; letter-spacing: -.01em; color: var(--ink); -webkit-text-stroke: 34px var(--lawn); paint-order: stroke fill; }
+  h1 { position: absolute; font-size: 190px; font-weight: 700; line-height: 1; margin: 0; letter-spacing: -.01em; white-space: nowrap; color: var(--ink); -webkit-text-stroke: 34px var(--lawn); paint-order: stroke fill; }
 </style>
 <canvas></canvas>
-<h1>Nightcoil</h1>
+<h1></h1>
 <script type="module">
   // Drawn with the game's own code, so it always looks like the game.
   import { createGarden } from '../js/garden.js';
   import { createState } from '../js/rules.js';
+  import { writeLogo } from '../js/logo.js';
+  writeLogo(document.querySelector('h1'), 'Nightcoil');
   const garden = createGarden(document.querySelector('canvas'));
   const path = (...turns) => {
     const cells = [{ x: 4, y: 11 }];

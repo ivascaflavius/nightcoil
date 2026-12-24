@@ -10,7 +10,9 @@ import { addGame, bestFor, dayOf, fromLink, toLink } from './records.js';
 import { chooseTurn } from './bot.js';
 import { createGarden, drawFruit, readColours } from './garden.js';
 import { createRetro } from './retro.js';
-import { KEYPAD, keyDirection, keypadTurn, onPad, onSwipe } from './controls.js';
+import { KEYPAD, keyDirection, onPad, onSwipe } from './controls.js';
+import { writeLogo } from './logo.js';
+import { drawScene } from './scene.js';
 import { createNavigation } from './navigation.js';
 import { keepAwake, preventAccidents, watchTouches } from './phone.js';
 import { playSound, setMusic, startAudio, updateSound } from './audio.js';
@@ -25,7 +27,7 @@ let screen = 'menu'; // menu | play
 let dialog = null; // pause | how | over | settings | records | about | install | tabs
 let shown = null; // the dialog on screen, which only slides in once
 let state = null;
-let waiting = false; // after a pause: the snake stays until the next turn
+let waiting = false; // 'turn' after the menu: the snake stays until the next turn. 'rest': a quick pause, with no menu
 let linked = null; // a garden opened from a link
 let result = null; // of the game just finished
 
@@ -115,30 +117,35 @@ const lcd = h('canvas', { role: 'img', 'aria-label': T.garden });
 const retro = createRetro(lcd);
 const lcdHint = h('div', { class: 'lcd-hint', 'aria-live': 'polite' });
 const glass = h('div', { class: 'glass', onclick: () => { if (performance.now() - lastTurn > 400) begin(); } }, lcd, lcdHint);
+const keys = {}; // by direction, and "rest" for the one in the middle
 const keypad = h('div', { class: 'keypad', role: 'group', 'aria-label': T.pad }, Array.from({ length: 9 }, (_, i) => {
-  const key = i + 1;
-  const ways = KEYPAD[key];
-  const press = () => { if (ways) steer(keypadTurn(key, state.turns.at(-1) || state.dir)); else if (state.status === 'ready' || waiting) begin(); else pause(); };
-  const mark = ways ? svg(24, ways.length > 1 ? 'M4 4h15L4 19z' : ARROW) : svg(24, 'M7 5h4v14H7zM13 5h4v14h-4z');
-  mark.style.rotate = { 3: '90deg', 9: '180deg', 7: '-90deg', 4: '-90deg', 6: '90deg', 8: '180deg' }[key] || '0deg';
-  const el = h('button', { type: 'button', class: ways?.length === 1 ? 'main-key' : '', 'aria-label': ways ? ways.map((d) => T.directions[d]).join(' / ') : T.pause },
-    h('span', { 'aria-hidden': 'true' }, String(key)), mark);
+  const number = i + 1;
+  const dir = KEYPAD[number];
+  if (!dir && number !== 5) return h('div', { class: 'blank', 'aria-hidden': 'true' }, String(number)); // moulded into the phone, not a button
+  const mark = svg(24, dir ? ARROW : 'M7 5h4v14H7zM13 5h4v14h-4z');
+  mark.style.rotate = { left: '-90deg', right: '90deg', down: '180deg' }[dir] || '0deg';
+  const press = dir ? () => steer(dir) : toggleRest;
+  const el = h('button', { type: 'button', class: dir ? 'main-key' : '', 'aria-label': dir ? T.directions[dir] : T.pause }, h('span', { 'aria-hidden': 'true' }, String(number)), mark);
   // On press, not on release: the snake doesn't wait. A click without a
-  // pointer comes from a keyboard or a screen reader. Pause opens a dialog,
-  // so it waits for the click, or the finger would land on what appears.
-  if (ways) el.addEventListener('pointerdown', (e) => { if (!e.button) press(); });
-  el.addEventListener('click', (e) => { if (!ways || e.detail === 0) press(); });
+  // pointer comes from a keyboard or a screen reader.
+  el.addEventListener('pointerdown', (e) => { if (!e.button) press(); });
+  el.addEventListener('click', (e) => { if (e.detail === 0) press(); });
+  keys[dir || 'rest'] = el;
   return el;
 }));
+// Keys on a real keyboard press the ones on the phone.
+const holdKey = (name, down) => keys[name].classList.toggle('down', down);
+const letKeysGo = () => Object.keys(keys).forEach((name) => holdKey(name, name === 'rest' && waiting === 'rest'));
 const retroScreen = h('div', { class: 'retro' }, h('div', { class: 'handset' },
-  h('div', { class: 'face' }, h('div', { class: 'speaker', 'aria-hidden': 'true' }, h('i'), h('i'), h('i')), glass, h('div', { class: 'brand', 'aria-hidden': 'true' }, T.title)),
+  h('div', { class: 'face' }, h('div', { class: 'speaker', 'aria-hidden': 'true' }, h('i'), h('i'), h('i')), glass, h('div', { class: 'under' }, h('button', { type: 'button', class: 'soft-key', onclick: () => pause() }, T.menuKey), h('div', { class: 'brand', 'aria-hidden': 'true' }, T.title))),
   keypad));
 
 function updateRetro() {
   const best = Math.max(bestFor(getRecords(), state), state.score);
   lcd.setAttribute('aria-label', `${T.garden}. ${T.score} ${state.score}, ${T.best} ${best}`);
   lcdHint.hidden = !(state.status === 'ready' || waiting);
-  put(lcdHint, lcdHint.hidden ? '' : mouse.matches ? T.readyKeys : T.readyTouch);
+  put(lcdHint, lcdHint.hidden ? '' : waiting === 'rest' ? T.paused : mouse.matches ? T.readyKeys : T.readyTouch);
+  letKeysGo();
 }
 const drawRetro = (now) => retro.draw(state, Math.max(bestFor(getRecords(), state), state.score), now);
 
@@ -164,9 +171,11 @@ function updateHud() {
   if (state.combo > 1) put(hud.combo.firstChild, T.combo(state.combo));
   effect(hud.slow, state.slowLeft > 0, state.slowLeft / SLOW_STEPS);
   hud.hint.hidden = !(state.status === 'ready' || waiting);
+  stage.classList.toggle('resting', waiting === 'rest');
   if (!hud.hint.hidden) {
     const start = mouse.matches ? T.readyKeys : T.readyTouch;
-    hud.hint.replaceChildren(...(state.mode === 'maze' && state.status === 'ready' ? [h('b', {}, T.mazeLevel(state.level))] : []), start);
+    if (waiting === 'rest') hud.hint.replaceChildren(h('b', {}, T.paused), mouse.matches ? T.goOnKeys : T.goOnTouch);
+    else hud.hint.replaceChildren(...(state.mode === 'maze' && state.status === 'ready' ? [h('b', {}, T.mazeLevel(state.level))] : []), start);
   }
 }
 
@@ -222,7 +231,7 @@ function finish() {
 
 function begin() {
   if (screen !== 'play' || dialog || performance.now() < deafUntil) return;
-  if (waiting) waiting = false;
+  if (waiting) { waiting = false; ambience(); }
   else if (state.status === 'ready') state = reduce(state, { type: 'start' });
   else return;
   updateHud();
@@ -233,7 +242,20 @@ function steer(dir) {
   if (screen !== 'play' || dialog || state.status === 'over' || performance.now() < deafUntil) return;
   lastTurn = performance.now();
   state = reduce(state, { type: 'turn', dir });
-  if (waiting || !running) { waiting = false; updateHud(); wake(); }
+  if (waiting) { waiting = false; ambience(); }
+  if (!running) { updateHud(); wake(); }
+}
+
+// The quick pause: the garden stays in view and nothing opens. Escape, Back
+// and the button open the menu instead.
+function toggleRest() {
+  if (screen !== 'play' || dialog || state.status === 'over') return;
+  if (state.status === 'ready' || waiting) { begin(); return; }
+  waiting = 'rest';
+  lastTurn = performance.now();
+  playSound(state.mode === 'retro' ? 'beep' : 'tap');
+  ambience();
+  updateHud();
 }
 
 // ---- The menu's own little garden, where the computer plays ----
@@ -274,13 +296,14 @@ function playDemo() {
   let gone = 0;
   const tick = (now) => {
     // Left alone it goes to sleep, so an idle menu uses no battery.
-    if (!demo || screen !== 'menu' || dialog || document.hidden || now > demoUntil) return;
+    if (!demo || screen !== 'menu' || dialog || document.hidden || now > demoUntil) { document.body.classList.remove('awake'); return; }
     gone += Math.min(100, now - last);
     last = now;
     while (gone >= 170) { gone -= 170; demo = stepDemo(demo); if (demo.mode !== 'retro') heroGarden.react(demo.events, demo, now); }
     drawDemo(gone / 170, now);
     demoFrame = requestAnimationFrame(tick);
   };
+  document.body.classList.add('awake');
   demoFrame = requestAnimationFrame(tick);
 }
 function stirDemo() {
@@ -319,7 +342,7 @@ const screens = {
     const best = bestFor(getRecords(), game);
     const info = mode === 'daily' ? T.modeInfo.daily(dayName(game.day), days[game.day]?.tries || 0) : T.modeInfo[mode];
     return h('div', { class: 'menu' },
-      h('h1', {}, T.title), hero,
+      writeLogo(h('h1'), T.title), hero,
       // Only here, so an update never interrupts a game.
       Updates.updateReady() && button(T.update, async () => { if (!await Updates.switchToUpdate()) open('tabs'); }, 'update'),
       h('div', { class: 'panel' },
@@ -438,6 +461,7 @@ const dialogs = {
 
 function render() {
   const app = document.getElementById('app');
+  document.body.dataset.screen = screen;
   const overlay = document.getElementById('overlay');
   const focused = document.activeElement?.textContent;
   const content = screens[screen]();
@@ -455,11 +479,16 @@ function render() {
   if (screen === 'play' && !dialog) document.activeElement?.blur();
   else (buttons.find((b) => b.textContent === focused) || (dialog && buttons.at(-1)))?.focus({ preventScroll: true });
   shown = dialog;
-  const playing = screen === 'play' && !dialog;
-  keepAwake(playing ? 5 : 0);
-  setMusic(playing && state.status !== 'over' && state.mode !== 'retro'); // only beeps there
+  ambience();
   navigation.refresh();
   layout();
+}
+
+// Screen kept lit, and music, only while it's really being played.
+function ambience() {
+  const playing = screen === 'play' && !dialog && waiting !== 'rest';
+  keepAwake(playing ? 5 : 0);
+  setMusic(playing && state.status !== 'over' && state.mode !== 'retro'); // only beeps there
 }
 
 function layout() {
@@ -482,10 +511,14 @@ function open(next) { dialog = next; render(); }
 // Out of a dialog: back to the pause it was opened from, or to the game.
 function close() {
   if (screen === 'play' && ['how', 'settings'].includes(dialog)) { open('pause'); return; }
-  if (dialog === 'pause' && state.status === 'playing') waiting = true;
+  if (dialog === 'pause' && state.status === 'playing') waiting = 'turn';
   open(null);
 }
 function pause() { if (screen === 'play' && !dialog && state.status !== 'over') open('pause'); }
+
+// The picture behind it all, drawn again only for a new size or theme.
+const scene = document.getElementById('scene');
+function paintScene() { drawScene(scene.firstElementChild, innerWidth, innerHeight); }
 
 function applyTheme() {
   const { theme } = getSettings();
@@ -496,6 +529,7 @@ function applyTheme() {
 function recolour() {
   garden.recolour();
   heroGarden.recolour();
+  paintScene();
   document.querySelector('meta[name=theme-color]').content = getComputedStyle(document.documentElement).getPropertyValue('--back').trim();
 }
 
@@ -516,6 +550,7 @@ onPad(pad, steer);
 new ResizeObserver(() => { if (screen === 'play') layout(); }).observe(stage);
 new ResizeObserver(() => { if (screen === 'play') layout(); }).observe(glass);
 new ResizeObserver(() => { if (screen === 'menu') planDemo(); }).observe(hero);
+new ResizeObserver(paintScene).observe(document.documentElement);
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { recolour(); layout(); });
 // Not on 'blur', which also fires for a select, the developer tools or a
 // click on another window.
@@ -525,15 +560,16 @@ window.addEventListener('hashchange', () => { openLink(); if (screen === 'menu')
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') { if (dialog === 'over') go('menu'); else if (dialog) close(); else pause(); return; }
   if (screen !== 'play' || dialog) return;
-  const digit = state.mode === 'retro' && /^Digit([1-9])$/.exec(e.code)?.[1];
-  if (digit === '5') { if (!e.repeat) { if (state.status === 'ready' || waiting) begin(); else pause(); } return; }
-  const dir = keyDirection(e) || (digit && keypadTurn(digit, state.turns.at(-1) || state.dir));
-  if (dir) { e.preventDefault(); if (!e.repeat) steer(dir); return; }
-  if ((e.code === 'Space' || e.code === 'KeyP') && !e.repeat) {
+  const old = state.mode === 'retro';
+  const digit = old && /^Digit([1-9])$/.exec(e.code)?.[1];
+  const dir = keyDirection(e) || KEYPAD[digit];
+  if (dir) { e.preventDefault(); if (!e.repeat) { steer(dir); if (old) holdKey(dir, true); } return; }
+  if (e.code === 'Space' || e.code === 'KeyP' || (old && (digit === '5' || e.code === 'Numpad5'))) {
     e.preventDefault();
-    if (state.status === 'ready' || waiting) begin(); else pause();
+    if (!e.repeat) { toggleRest(); if (old) holdKey('rest', true); }
   }
 });
+document.addEventListener('keyup', letKeysGo);
 demoUntil = performance.now() + 40000;
 Updates.startUpdates(() => { if (screen === 'menu' && (!dialog || dialog === 'settings')) render(); });
 render();

@@ -6,24 +6,27 @@
 :root {
   color-scheme: only light; /* 'only' keeps browsers from darkening it themselves */
   --back: #e8f0d8; --panel: #fbfdf3; --raised: #d8e5c0; --ink: #1d3327; --soft: #4d6553; --go: #1f6b52; --on-go: #fff; --under: #12463a; --line: #8ba285; --dim: rgb(20 40 25 / .5);
-  --lawn: #c9e0a4; --lawn2: #bfd998; --edge: #86a862; --hedge: #4f8246; --hedge2: #6fa35c; --shade: rgb(30 60 20 / .25); --blossom: #fff5f8;
+  --lawn: #c9e0a4; --lawn2: #bfd998; --edge: #86a862; --hedge: #4f8246; --hedge2: #6fa35c; --shade: #a3bf7c; --blossom: #fff5f8;
   --snake: #2b7f95; --snake2: #0f4757; --belly: #7fc4cd; --eye: #10262d;
   --apple: #d93b3b; --star: #ef9a10; --grapes: #7a4fc4; --leaf: #3f7a35; --fly: none;
+  --sky1: #cfe9ea; --sky2: #f2f3d4; --moon: #ffd873; --crater: #ffd873; --far: #cfe3bf; --hill: #bfd9a8; --tree: #a9c993; --bush: #a8ca8c; --front: #8cb573; --vein: #a4c98b; --petal: #fff7f3; --cap: #e58a6f; --stem: #fbf2dd; --starlight: none;
 }
 :root[data-theme='dark'] {
   color-scheme: dark;
   --back: #0c1c20; --panel: #16303a; --raised: #1e3f49; --ink: #eef5e6; --soft: #a9c2bd; --go: #ffc65a; --on-go: #2b1d02; --under: #b57f1d; --line: #54777e; --dim: rgb(3 10 12 / .62);
-  --lawn: #17383a; --lawn2: #1a3f40; --edge: #3b6d63; --hedge: #2c6a4d; --hedge2: #46906a; --shade: rgb(3 14 16 / .5); --blossom: #f6d5e6;
+  --lawn: #17383a; --lawn2: #1a3f40; --edge: #3b6d63; --hedge: #2c6a4d; --hedge2: #46906a; --shade: #0f2729; --blossom: #f6d5e6;
   --snake: #cdec76; --snake2: #6f9c35; --belly: #f1ffc0; --eye: #14262a;
   --apple: #ff6d60; --star: #ffd25c; --grapes: #b99bff; --leaf: #6dbb70; --fly: #ffe58a;
+  --sky1: #0a1622; --sky2: #1b4a4c; --moon: #ffe9b0; --crater: #ecd093; --far: #15393f; --hill: #123238; --tree: #0f2b31; --bush: #0e2a2b; --front: #0a1f22; --vein: #16393a; --petal: #54727a; --cap: #9b4f55; --stem: #b7a88f; --starlight: #fdf6d8;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
     color-scheme: dark;
     --back: #0c1c20; --panel: #16303a; --raised: #1e3f49; --ink: #eef5e6; --soft: #a9c2bd; --go: #ffc65a; --on-go: #2b1d02; --under: #b57f1d; --line: #54777e; --dim: rgb(3 10 12 / .62);
-    --lawn: #17383a; --lawn2: #1a3f40; --edge: #3b6d63; --hedge: #2c6a4d; --hedge2: #46906a; --shade: rgb(3 14 16 / .5); --blossom: #f6d5e6;
+    --lawn: #17383a; --lawn2: #1a3f40; --edge: #3b6d63; --hedge: #2c6a4d; --hedge2: #46906a; --shade: #0f2729; --blossom: #f6d5e6;
     --snake: #cdec76; --snake2: #6f9c35; --belly: #f1ffc0; --eye: #14262a;
     --apple: #ff6d60; --star: #ffd25c; --grapes: #b99bff; --leaf: #6dbb70; --fly: #ffe58a;
+  --sky1: #0a1622; --sky2: #1b4a4c; --moon: #ffe9b0; --crater: #ecd093; --far: #15393f; --hill: #123238; --tree: #0f2b31; --bush: #0e2a2b; --front: #0a1f22; --vein: #16393a; --petal: #54727a; --cap: #9b4f55; --stem: #b7a88f; --starlight: #fdf6d8;
   }
 }
 
@@ -35,7 +38,19 @@ html, body { position: fixed; inset: 0; height: 100dvh; margin: 0; overflow: hid
 body { background: var(--back); color: var(--ink); font: 400 1.0625rem/1.4 Fredoka, system-ui, sans-serif; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
 h1, h2, p, dl, dd { margin: 0; }
 canvas { display: block; }
-#app { height: 100%; padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); touch-action: manipulation; }
+/* ---- The garden behind everything ---- */
+#scene { position: fixed; inset: 0; overflow: hidden; pointer-events: none; }
+#scene canvas { width: 100%; height: 100%; transition: opacity .3s; }
+body[data-screen='play'] #scene canvas { opacity: .45; } /* the board is the thing to look at */
+#scene i { position: absolute; width: 7px; height: 7px; border-radius: 50%; background: var(--moon); box-shadow: 0 0 14px 5px color-mix(in srgb, var(--moon) 45%, transparent); opacity: 0; animation: drift 9s ease-in-out infinite; animation-play-state: paused; }
+body.awake[data-screen='menu'] #scene i { animation-play-state: running; }
+body[data-screen='play'] #scene i { visibility: hidden; }
+#scene i:nth-of-type(1) { left: 8%; top: 62%; } #scene i:nth-of-type(2) { left: 22%; top: 82%; animation-delay: -2s; } #scene i:nth-of-type(3) { left: 41%; top: 90%; animation-delay: -5s; } #scene i:nth-of-type(4) { left: 63%; top: 84%; animation-delay: -3.5s; }
+#scene i:nth-of-type(5) { left: 90%; top: 70%; animation-delay: -7s; } #scene i:nth-of-type(6) { left: 78%; top: 93%; animation-delay: -1s; } #scene i:nth-of-type(7) { left: 95%; top: 48%; animation-delay: -6s; } #scene i:nth-of-type(8) { left: 4%; top: 40%; animation-delay: -4s; }
+@keyframes drift { 0%, 100% { opacity: 0; transform: none; } 25% { opacity: .9; } 50% { opacity: .15; transform: translate(26px, -34px); } 75% { opacity: .8; } }
+@media (prefers-reduced-motion: reduce) { #scene i { display: none; } }
+
+#app { position: relative; height: 100%; padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); touch-action: manipulation; }
 .soft { color: var(--soft); }
 .row { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 
@@ -62,7 +77,9 @@ canvas { display: block; }
 
 /* ---- Menu ---- */
 .menu { height: 100%; max-width: 480px; margin: 0 auto; display: flex; flex-direction: column; justify-content: center; gap: 12px; text-align: center; }
-.menu h1 { font-size: clamp(2.4rem, 9dvh, 4.2rem); font-weight: 700; line-height: .95; letter-spacing: -.01em; }
+.menu h1 { font-size: clamp(2.4rem, 9dvh, 4.2rem); font-weight: 700; line-height: .95; letter-spacing: -.01em; -webkit-text-stroke: .16em var(--back); paint-order: stroke fill; }
+.coil { -webkit-text-stroke: 0; filter: drop-shadow(0 0 .04em var(--back)); width: .66em; height: .66em; margin: 0 .02em; vertical-align: -.05em; overflow: visible; }
+.menu .row { align-self: center; padding: 0 6px; border-radius: 18px; background: color-mix(in srgb, var(--back) 72%, transparent); }
 .hero { flex: 0 1 300px; min-height: 0; display: grid; place-items: center; overflow: hidden; }
 .update { flex: none; }
 .panel { display: flex; flex-direction: column; gap: 10px; }
@@ -86,7 +103,7 @@ canvas { display: block; }
 .goal { text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.2; }
 .goal span { display: block; font-size: .9rem; font-weight: 500; color: var(--soft); }
 .goal.hurry { color: var(--apple); }
-.bar .btn { justify-self: end; }
+.bar .btn { justify-self: end; background: color-mix(in srgb, var(--back) 80%, transparent); }
 .effects { width: 100%; max-width: 760px; height: 22px; display: flex; gap: 12px; align-items: center; font-size: .9rem; font-weight: 600; }
 .effect { flex: 1; display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 8px; white-space: nowrap; opacity: 0; transition: opacity .15s; }
 .effect.on { opacity: 1; }
@@ -95,6 +112,8 @@ canvas { display: block; }
 .effect.slow i::after { background: var(--grapes); }
 .stage { position: relative; width: 100%; height: 100%; min-height: 0; display: grid; place-items: center; cursor: default; }
 .hint { position: absolute; left: 50%; top: 68%; transform: translate(-50%, -50%); padding: 10px 20px; border-radius: 99px; background: var(--panel); font-weight: 600; text-align: center; width: max-content; max-width: 92%; pointer-events: none; }
+.resting canvas { filter: brightness(.55) saturate(.7); }
+.resting .hint { top: 50%; padding: 16px 28px; border-radius: 24px; }
 .hint b { display: block; font-size: 1.4rem; line-height: 1.2; }
 
 .pad { display: none; width: min(46vw, 190px); aspect-ratio: 1; grid-template: repeat(3, 1fr) / repeat(3, 1fr); touch-action: none; margin: 2px 12px 0; }
@@ -159,12 +178,16 @@ canvas { display: block; }
 .glass { position: relative; width: 100%; height: 100%; min-height: 0; padding: 10px; display: grid; place-items: center; border-radius: 18px; background: var(--bezel); }
 .glass canvas { border-radius: 3px; }
 .lcd-hint { position: absolute; left: 50%; bottom: 27%; transform: translateX(-50%); width: max-content; max-width: 84%; padding: 5px 12px; background: var(--lcd-ink); color: var(--lcd); font: 700 .95rem/1.25 ui-monospace, 'Roboto Mono', Menlo, Consolas, monospace; text-align: center; pointer-events: none; }
-.brand { font-weight: 700; letter-spacing: .12em; text-transform: lowercase; line-height: 1; color: var(--key); }
+.under { width: 100%; display: flex; align-items: center; justify-content: space-between; }
+.soft-key { min-height: 44px; min-width: 76px; padding: 0 16px; border: 0; border-radius: 99px; background: var(--shell2); color: var(--key); font: 600 1rem/1 Fredoka, sans-serif; cursor: pointer; transition: transform .05s; }
+.soft-key:active { transform: scale(.95); }
+.brand { padding-right: 8px; font-weight: 700; letter-spacing: .12em; text-transform: lowercase; line-height: 1; color: var(--key); }
 .keypad { min-height: 0; display: grid; grid-template: repeat(3, minmax(0, 1fr)) / repeat(3, 1fr); gap: 10px; touch-action: none; padding-bottom: 6px; }
 .keypad button { min-height: 0; padding: 0; border: 0; border-radius: 18px; background: var(--key); color: var(--key-ink); font: 700 1.5rem/1 Fredoka, sans-serif; display: flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer; touch-action: none; box-shadow: 0 5px 0 var(--key-under); transition: transform .05s, box-shadow .05s; }
 .keypad button.main-key { background: var(--key2); }
+.keypad .blank { display: grid; place-items: center; border-radius: 18px; background: color-mix(in srgb, var(--shell2) 55%, var(--shell)); color: var(--shell2); font: 700 1.3rem/1 Fredoka, sans-serif; }
 .keypad svg { width: 20px; height: 20px; fill: currentColor; opacity: .75; }
-.keypad button:active { transform: translateY(4px); box-shadow: 0 1px 0 var(--key-under); }
+.keypad button:active, .keypad button.down { transform: translateY(4px); box-shadow: 0 1px 0 var(--key-under); }
 .retro :focus-visible { outline-color: var(--key-ink); }
 @media (min-width: 600px) and (min-height: 860px) { .handset { width: min(92%, 560px); height: min(100%, 1000px); } .keypad button { font-size: 2rem; } .keypad svg { width: 26px; height: 26px; } }
 /* On its side: screen on the left, keys under the right thumb. */
@@ -195,7 +218,7 @@ canvas { display: block; }
 /* Only with a mouse: on a touch screen a highlight would stay behind after a tap. */
 @media (hover: hover) and (pointer: fine) {
   .btn:not(.quiet):hover:not(:disabled, :active) { filter: brightness(1.08); transform: translateY(-1px); }
-  .keypad button:hover:not(:active) { filter: brightness(1.06); }
+  .keypad button:hover:not(:active, .down) { filter: brightness(1.06); }
   .btn.quiet:hover:not(:disabled, :active) { background-color: color-mix(in srgb, var(--ink) 8%, transparent); }
   .mode:hover:not([aria-pressed='true']), .pick button:hover:not([aria-pressed='true']) { background-color: color-mix(in srgb, var(--ink) 10%, var(--panel)); }
 }

@@ -141,6 +141,13 @@ export function createGarden(canvas) {
       g.moveTo(x + cell * 0.1, y); g.lineTo(x + cell * 0.17, y - cell * 0.16);
       g.stroke();
     }
+    // Clover and fallen petals, faint, so nobody mistakes them for fruit.
+    for (let i = 0; i < (w * h) / 26; i++) {
+      const [x, y, s, a] = [rnd() * w * cell, rnd() * h * cell, cell * (0.07 + rnd() * 0.04), rnd() * TAU];
+      g.globalAlpha = i % 4 ? 0.45 : 0.3;
+      g.fillStyle = i % 4 ? c.edge : c.blossom;
+      for (let k = 0; k < (i % 4 ? 3 : 5); k++) { const b = a + (k / (i % 4 ? 3 : 5)) * TAU; circle(g, x + Math.cos(b) * s, y + Math.sin(b) * s, s * 0.8); }
+    }
     g.globalAlpha = 1;
     if (edges === 'solid') {
       // Half of each bush lies past the edge, so no playable square is covered.
@@ -153,11 +160,18 @@ export function createGarden(canvas) {
       g.fillStyle = c.hedge2;
       for (const [x, y] of ring) circle(g, (x + (light() - 0.5) * 0.25) * cell, (y + (light() - 0.5) * 0.25) * cell, cell * 0.08);
     } else {
-      g.strokeStyle = c.edge;
-      g.lineWidth = Math.max(1.5, cell * 0.1);
-      g.setLineDash([cell * 0.3, cell * 0.7]);
-      g.strokeRect(-frame * 0.35, -frame * 0.35, w * cell + frame * 0.7, h * cell + frame * 0.7);
-      g.setLineDash([]);
+      // Pebbles with gaps between them: there's room to slip through.
+      const pebble = random(9);
+      const row = (long, place) => {
+        for (let i = 0.5; i < long; i += 0.5) {
+          const [x, y] = place(i);
+          g.fillStyle = pebble() < 0.3 ? c.hedge2 : c.edge;
+          g.beginPath();
+          g.ellipse(x * cell, y * cell, cell * (0.1 + pebble() * 0.05), cell * (0.08 + pebble() * 0.03), pebble() * TAU, 0, TAU);
+          g.fill();
+        }
+      };
+      row(w, (i) => [i, -0.18]); row(w, (i) => [i, h + 0.18]); row(h, (i) => [-0.18, i]); row(h, (i) => [w + 0.18, i]);
     }
     bushes(g, walls.map(({ x, y }) => [x + 0.5, y + 0.5]), hash('bush', walls.length));
   }
@@ -187,77 +201,170 @@ export function createGarden(canvas) {
     return line;
   }
 
+  // The spine with rounded turns, as many close points, each with its
+  // distance from the head.
+  function curve(line) {
+    const points = [{ ...line[0], d: 0 }];
+    const add = (x, y) => { const p = points.at(-1); const far = Math.hypot(x - p.x, y - p.y); if (far > 0.001) points.push({ x, y, d: p.d + far }); };
+    const half = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
+    const straight = (a, b) => { for (let k = 1; k <= 3; k++) add(a.x + ((b.x - a.x) * k) / 3, a.y + ((b.y - a.y) * k) / 3); };
+    let from = line[0];
+    for (let i = 1; i < line.length - 1; i++) {
+      const [a, p, b] = [half(line[i - 1], line[i]), line[i], half(line[i], line[i + 1])];
+      straight(from, a);
+      for (let k = 1; k <= 6; k++) {
+        const m = k / 6;
+        add((1 - m) ** 2 * a.x + 2 * m * (1 - m) * p.x + m * m * b.x, (1 - m) ** 2 * a.y + 2 * m * (1 - m) * p.y + m * m * b.y);
+      }
+      from = b;
+    }
+    straight(from, line.at(-1));
+    return points;
+  }
+
   function drawSnake(state, t, now) {
     const line = spine(state, t);
-    const xs = line.map((p) => p.x);
-    const ys = line.map((p) => p.y);
+    const points = curve(line);
     const { w, h } = state;
-    const n = line.length;
-    const width = (i) => 0.76 - 0.4 * Math.max(0, 1 - (n - 1 - i) / Math.min(5, n - 1));
+    const total = points.at(-1).d;
+    const slim = Math.min(4.5, total); // how long the tail narrows
+    const width = (d) => 0.76 - 0.44 * Math.max(0, 1 - (total - d) / slim);
     const dead = state.status === 'over' && state.cause !== 'time' && state.cause !== 'full';
-    // Once for every side of the garden it can be seen from.
-    const reach = state.edges === 'open' ? 1 : 0; // how far a tongue looks past the edge
-    for (let ky = Math.floor((Math.min(...ys) - reach) / h); ky <= Math.floor((Math.max(...ys) + reach) / h); ky++) {
-      for (let kx = Math.floor((Math.min(...xs) - reach) / w); kx <= Math.floor((Math.max(...xs) + reach) / w); kx++) {
+    const xs = points.map((p) => p.x);
+    const ys = points.map((p) => p.y);
+    // Once for every side of the garden it's on. A part shows on the far side
+    // only while it's really crossing: just lying along the edge isn't enough.
+    for (let ky = Math.floor((Math.min(...ys) - 0.49) / h); ky <= Math.floor((Math.max(...ys) + 0.49) / h); ky++) {
+      for (let kx = Math.floor((Math.min(...xs) - 0.49) / w); kx <= Math.floor((Math.max(...xs) + 0.49) / w); kx++) {
+        const here = (p) => p.x - kx * w > -0.49 && p.x - kx * w < w + 0.49 && p.y - ky * h > -0.49 && p.y - ky * h < h + 0.49;
+        const parts = [];
+        for (let i = 1; i < points.length; i++) if (here(points[i - 1]) || here(points[i])) parts.push([points[i - 1], points[i]]);
+        if (!parts.length) continue;
         ctx.save();
         ctx.translate(-kx * w * cell, -ky * h * cell);
         ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
         const pass = (colour, extra, dy = 0) => {
           ctx.strokeStyle = colour;
-          for (let i = n - 1; i > 0; i--) {
-            const [a, b] = [line[i], line[i - 1]];
-            const parts = width(i) === width(i - 1) ? 1 : 6; // where it narrows, little by little
-            for (let k = 0; k < parts; k++) {
-              ctx.lineWidth = Math.max(1, (width(i - (k + 0.5) / parts) + extra) * cell);
-              ctx.beginPath();
-              ctx.moveTo((a.x + ((b.x - a.x) * k) / parts) * cell, (a.y + ((b.y - a.y) * k) / parts + dy) * cell);
-              ctx.lineTo((a.x + ((b.x - a.x) * (k + 1)) / parts) * cell, (a.y + ((b.y - a.y) * (k + 1)) / parts + dy) * cell);
-              ctx.stroke();
-            }
+          let end = null;
+          ctx.lineWidth = (0.76 + extra) * cell;
+          ctx.beginPath();
+          for (const [p, q] of parts) { // the even part in one line, the tail little by little
+            if (q.d > total - slim) break;
+            if (p !== end) ctx.moveTo(p.x * cell, (p.y + dy) * cell);
+            ctx.lineTo(q.x * cell, (q.y + dy) * cell);
+            end = q;
+          }
+          ctx.stroke();
+          for (const [p, q] of parts) {
+            if (q.d <= total - slim) continue;
+            ctx.lineWidth = Math.max(1, (width((p.d + q.d) / 2) + extra) * cell);
+            ctx.beginPath();
+            ctx.moveTo(p.x * cell, (p.y + dy) * cell);
+            ctx.lineTo(q.x * cell, (q.y + dy) * cell);
+            ctx.stroke();
           }
         };
-        pass(c.shade, 0.04, 0.14);
+        pass(c.shade, 0.04, 0.13);
         pass(c.snake2, 0.06);
         pass(c.snake, -0.1);
-        pass(c.belly, -0.56);
-        drawHead(state, line[0], dead, now);
+        // Diamonds down its back, which travel along with it.
+        let next = 0.95;
+        for (let i = 1; i < points.length; i++) {
+          const [p, q] = [points[i - 1], points[i]];
+          while (next <= q.d && next < total - 0.5) {
+            const m = (next - p.d) / (q.d - p.d);
+            const at = { x: p.x + (q.x - p.x) * m, y: p.y + (q.y - p.y) * m };
+            if (here(at)) {
+              const [long, side] = [width(next) * 0.36, width(next) * 0.27];
+              ctx.save();
+              ctx.translate(at.x * cell, at.y * cell);
+              ctx.rotate(Math.atan2(q.y - p.y, q.x - p.x));
+              for (const [colour, k] of [[c.snake2, 1], [c.belly, 0.5]]) {
+                ctx.fillStyle = colour;
+                ctx.beginPath();
+                ctx.moveTo(long * k * cell, 0); ctx.lineTo(0, side * k * cell); ctx.lineTo(-long * k * cell, 0); ctx.lineTo(0, -side * k * cell);
+                ctx.fill();
+              }
+              ctx.restore();
+            }
+            next += 0.75;
+          }
+        }
+        if (here(line[0])) drawHead(state, line, t, dead, now);
         ctx.restore();
       }
     }
   }
 
-  function drawHead(state, at, dead, now) {
+  function drawHead(state, line, t, dead, now) {
+    const at = line[0];
+    const to = Math.atan2(DIRS[state.dir].y, DIRS[state.dir].x);
+    let angle = to;
+    if (line.length > 2 && state.status === 'playing') { // turns its head over the first part of a step
+      const was = Math.atan2(line[1].y - line[2].y, line[1].x - line[2].x);
+      const turn = Math.atan2(Math.sin(to - was), Math.cos(to - was));
+      if (Math.abs(turn) < 2) angle = was + turn * Math.min(1, t * 2.5);
+    }
+    // It keeps an eye on the nearest fruit.
+    let look = { x: 0.055, y: 0 };
+    let nearest = Infinity;
+    for (const f of state.fruit) {
+      const [dx, dy] = [f.x + 0.5 - at.x, f.y + 0.5 - at.y];
+      const far = Math.hypot(dx, dy);
+      if (far < nearest && far > 0.3) { nearest = far; const a = Math.atan2(dy, dx) - angle; look = { x: Math.cos(a) * 0.06, y: Math.sin(a) * 0.06 }; }
+    }
     ctx.save();
     ctx.translate(at.x * cell, at.y * cell);
-    ctx.rotate(Math.atan2(DIRS[state.dir].y, DIRS[state.dir].x));
+    ctx.rotate(angle);
     ctx.scale(cell, cell);
     if (!dead && now % 2600 < 420) { // a flick of the tongue
       ctx.strokeStyle = c.apple;
       ctx.lineWidth = 0.07;
       ctx.beginPath();
-      ctx.moveTo(0.4, 0); ctx.lineTo(0.68, 0); ctx.lineTo(0.8, -0.1);
-      ctx.moveTo(0.68, 0); ctx.lineTo(0.8, 0.1);
+      ctx.moveTo(0.4, 0); ctx.lineTo(0.66, 0); ctx.lineTo(0.78, -0.1);
+      ctx.moveTo(0.66, 0); ctx.lineTo(0.78, 0.1);
       ctx.stroke();
     }
-    for (const [colour, grow] of [[c.snake2, 0.04], [c.snake, -0.04]]) {
+    // Broad cheeks and a narrower nose.
+    for (const [colour, k] of [[c.snake2, 1], [c.snake, 0.85]]) {
       ctx.fillStyle = colour;
       ctx.beginPath();
-      ctx.ellipse(0.06, 0, 0.5 + grow, 0.44 + grow, 0, 0, TAU);
+      ctx.moveTo(-0.44 * k, 0);
+      ctx.bezierCurveTo(-0.46 * k, -0.5 * k, 0.16 * k, -0.62 * k, 0.44 * k, -0.28 * k);
+      ctx.bezierCurveTo(0.6 * k, -0.12 * k, 0.6 * k, 0.12 * k, 0.44 * k, 0.28 * k);
+      ctx.bezierCurveTo(0.16 * k, 0.62 * k, -0.46 * k, 0.5 * k, -0.44 * k, 0);
       ctx.fill();
     }
+    ctx.fillStyle = c.snake2;
+    for (const side of [-1, 1]) circle(ctx, 0.41, side * 0.08, 0.026);
+    ctx.fillStyle = c.belly;
+    ctx.beginPath();
+    ctx.moveTo(-0.08, 0); ctx.lineTo(-0.2, 0.1); ctx.lineTo(-0.32, 0); ctx.lineTo(-0.2, -0.1);
+    ctx.fill();
+    const asleep = now % 3700 < 130;
     for (const side of [-1, 1]) {
+      const y = side * 0.24;
       if (dead) {
         ctx.strokeStyle = c.eye;
         ctx.lineWidth = 0.08;
         ctx.beginPath();
-        ctx.moveTo(0.08, side * 0.22 - 0.09); ctx.lineTo(0.26, side * 0.22 + 0.09);
-        ctx.moveTo(0.26, side * 0.22 - 0.09); ctx.lineTo(0.08, side * 0.22 + 0.09);
+        ctx.moveTo(0.02, y - 0.09); ctx.lineTo(0.2, y + 0.09);
+        ctx.moveTo(0.2, y - 0.09); ctx.lineTo(0.02, y + 0.09);
+        ctx.stroke();
+      } else if (asleep) {
+        ctx.strokeStyle = c.snake2;
+        ctx.lineWidth = 0.06;
+        ctx.beginPath();
+        ctx.moveTo(0.1, y - 0.12); ctx.lineTo(0.1, y + 0.12);
         ctx.stroke();
       } else {
         ctx.fillStyle = '#fff';
-        circle(ctx, 0.16, side * 0.23, 0.155);
+        circle(ctx, 0.1, y, 0.165);
         ctx.fillStyle = c.eye;
-        circle(ctx, 0.21, side * 0.23, 0.085);
+        circle(ctx, 0.1 + look.x, y + look.y, 0.095);
+        ctx.fillStyle = '#fff';
+        circle(ctx, 0.13 + look.x, y + look.y - 0.03, 0.03);
       }
     }
     ctx.restore();
@@ -331,17 +438,19 @@ export function createGarden(canvas) {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     ctx.drawImage(ground, 0, 0);
+    if (state.slowLeft > 0) { // the whole lawn turns violet
+      ctx.fillStyle = c.grapes;
+      ctx.globalAlpha = 0.16 * Math.min(1, state.slowLeft / 6);
+      ctx.beginPath();
+      ctx.roundRect(frame * 0.3, frame * 0.3, canvas.width - frame * 0.6, canvas.height - frame * 0.6, cell * 0.7);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+    }
     ctx.save();
     ctx.translate(frame, frame);
     ctx.beginPath();
-    ctx.rect(-frame * 0.3, -frame * 0.3, state.w * cell + frame * 0.6, state.h * cell + frame * 0.6);
+    ctx.rect(-frame * 0.1, -frame * 0.1, state.w * cell + frame * 0.2, state.h * cell + frame * 0.2);
     ctx.clip();
-    if (state.slowLeft > 0) {
-      ctx.fillStyle = c.grapes;
-      ctx.globalAlpha = 0.16 * Math.min(1, state.slowLeft / 6);
-      ctx.fillRect(-frame, -frame, canvas.width, canvas.height);
-      ctx.globalAlpha = 1;
-    }
     for (const f of state.fruit) {
       const [x, y] = [(f.x + 0.5) * cell, (f.y + 0.5) * cell];
       const beat = calm.matches ? 1 : 1 + Math.sin(now / 260 + f.x) * 0.05;
