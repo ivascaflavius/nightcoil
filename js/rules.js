@@ -3,12 +3,13 @@
 // returns the next state. The same seed and the same turns always give the same
 // game, which is what makes the daily garden equal for everyone.
 
-export const MODES = ['classic', 'daily', 'rush', 'maze'];
+export const MODES = ['classic', 'daily', 'rush', 'maze', 'retro'];
 export const SPEEDS = ['relaxed', 'normal', 'fast'];
 export const EDGES = ['open', 'solid'];
 export const DIRS = { up: { x: 0, y: -1 }, down: { x: 0, y: 1 }, left: { x: -1, y: 0 }, right: { x: 1, y: 0 } };
 
 export const SIZE = 20;
+export const RETRO = { w: 22, h: 13, levels: 9 }; // its own garden, wider than tall
 export const RUSH_MS = 90000;
 export const MAZE_FRUIT = 6; // fruit to eat before the next maze
 export const MAX_COMBO = 5;
@@ -28,6 +29,7 @@ const PACE = {
   fast: { start: 115, less: 2, least: 55 },
 };
 const RUSH_PACE = 115;
+const RETRO_PACE = [320, 270, 230, 195, 165, 140, 118, 98, 80]; // by level, and it never changes during a game
 const SLOWDOWN = 1.6;
 
 // ---- Chance, from a seed ----
@@ -158,7 +160,7 @@ export function dailyBoard(day) {
   return { seed, edges: rnd() < 0.35 ? 'solid' : 'open', pairs: 2 + Math.floor(rnd() * 5) };
 }
 
-export function createState({ mode = 'classic', speed = 'normal', edges = 'open', seed = 1, day = null, w = SIZE, h = SIZE } = {}) {
+export function createState({ mode = 'classic', speed = 'normal', edges = 'open', seed = 1, day = null, pace = 5, w = mode === 'retro' ? RETRO.w : SIZE, h = mode === 'retro' ? RETRO.h : SIZE } = {}) {
   const daily = mode === 'daily' ? dailyBoard(day) : null;
   const board = { w, h, edges: daily ? daily.edges : mode === 'rush' ? 'open' : edges };
   const start = daily ? daily.seed : seed >>> 0;
@@ -166,7 +168,8 @@ export function createState({ mode = 'classic', speed = 'normal', edges = 'open'
     ...board,
     mode,
     day,
-    speed: mode === 'daily' || mode === 'rush' ? 'normal' : speed,
+    speed: ['daily', 'rush', 'retro'].includes(mode) ? 'normal' : speed,
+    pace: mode === 'retro' ? Math.min(RETRO.levels, Math.max(1, Math.round(pace) || 1)) : null, // Retro's speed level
     seed: start,
     status: 'ready', // ready | playing | over
     cause: null, // self | hedge | edge | time | full
@@ -193,6 +196,7 @@ export function createState({ mode = 'classic', speed = 'normal', edges = 'open'
 
 export function stepMs(state) {
   if (state.mode === 'rush') return RUSH_PACE;
+  if (state.mode === 'retro') return RETRO_PACE[state.pace - 1];
   const { start, less, least } = PACE[state.speed];
   // Each maze begins gently again, though a little quicker than the last.
   const fruit = state.mode === 'maze' ? state.levelEaten + (state.level - 1) * 3 : state.eaten;
@@ -237,8 +241,9 @@ function nextMaze(state) {
 }
 
 function eat(state, fruit) {
-  const combo = state.comboLeft > 0 ? Math.min(state.combo + 1, MAX_COMBO) : 1;
-  const points = FRUIT[fruit.type].points * combo;
+  const retro = state.mode === 'retro'; // no combos or special fruit: a faster level is worth more instead
+  const combo = state.comboLeft > 0 && !retro ? Math.min(state.combo + 1, MAX_COMBO) : 1;
+  const points = retro ? state.pace : FRUIT[fruit.type].points * combo;
   let next = {
     ...state,
     fruit: state.fruit.filter((f) => f !== fruit),
@@ -255,7 +260,7 @@ function eat(state, fruit) {
   if (next.snake.length + next.walls.length >= next.w * next.h) return over(next, 'full');
   if (next.mode === 'maze' && next.levelEaten >= MAZE_FRUIT) return nextMaze(next);
   next = growApples(next);
-  if (fruit.type === 'apple' && next.fruit.every((f) => f.type === 'apple')) {
+  if (!retro && fruit.type === 'apple' && next.fruit.every((f) => f.type === 'apple')) {
     const chance = random(hash(next.seed, next.level, 'extra', next.apples))();
     // Slowing down would only waste the clock in Rush, so no grapes there.
     if (chance < 0.18) next = addFruit(next, 'star', next.apples);

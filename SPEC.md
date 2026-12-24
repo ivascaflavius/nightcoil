@@ -38,6 +38,7 @@ Eating again within 24 steps raises the multiplier by one, up to ×5. It counts 
 | Daily | One garden a day, with the same hedges, edges and fruit for everyone. Any number of tries | None |
 | Rush | 90 seconds, three apples at once, constant speed | None |
 | Maze | Hedges. Every 6 fruit opens the next maze, denser and a little quicker. The score carries on, the length starts again | Speed, edges |
+| Retro | A 22 × 13 garden on an old phone | Level 1 to 9, edges |
 
 - **Speed:** Relaxed, Normal, Fast. **Edges:** Open (come out on the other side) or Solid.
 - Each combination of mode, speed and edges has its own best score. Daily has one per day.
@@ -48,6 +49,14 @@ Eating again within 24 steps raises the multiplier by one, up to ×5. It counts 
 ### Links
 
 `#daily-2026-12-24` and `#maze-k3x9-normal-open` open exactly that garden. Share is offered after a Daily or Maze game.
+
+### Retro
+
+- The speed is set by the level and never changes. Each bite is worth as many points as the level, so the levels share one best score per kind of edge.
+- Only apples: no combos, stars or grapes.
+- One colour, made of dots, four to a square. The snake jumps from square to square. Only beeps, no music.
+- The phone has a keypad, also with a mouse: 2, 4, 6 and 8 steer, 5 pauses, and a corner key turns whichever of its two ways fits. Swipes work too.
+- **The phone, screen, pictures and sounds are our own design.** They mustn't copy or name any real phone or maker, here or in the code.
 
 ## Controls
 
@@ -92,6 +101,7 @@ English and Romanian, from the device or Settings. All wording is in `js/text/`.
 | `js/bot.js` | A computer player, for the menu and the tests |
 | `js/main.js` | Screens, dialogs and the clock |
 | `js/garden.js` | All drawing |
+| `js/retro.js` | Retro's screen of dots |
 | `js/controls.js` | Swipes, arrow pad, keys |
 | `js/audio.js` | Effects and music |
 | `js/settings.js` | Reading and saving on the device |

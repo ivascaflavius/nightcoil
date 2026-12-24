@@ -30,6 +30,7 @@ const FILES = [
   'js/navigation.js',
   'js/phone.js',
   'js/records.js',
+  'js/retro.js',
   'js/rules.js',
   'js/settings.js',
   'js/text.js',

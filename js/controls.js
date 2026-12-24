@@ -13,6 +13,19 @@ const KEYS = {
   ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right',
   KeyW: 'up', KeyS: 'down', KeyA: 'left', KeyD: 'right',
 };
+// Number keys: the pad on a keyboard goes by its arrows, the row above the
+// letters goes by a phone's keypad, where 2 is at the top.
+Object.assign(KEYS, { Numpad8: 'up', Numpad2: 'down', Numpad4: 'left', Numpad6: 'right' });
+
+// Retro's keypad. A corner key turns whichever of its two ways the snake can
+// go, so each thumb needs only one or two keys.
+export const KEYPAD = { 1: ['up', 'left'], 2: ['up'], 3: ['up', 'right'], 4: ['left'], 6: ['right'], 7: ['down', 'left'], 8: ['down'], 9: ['down', 'right'] };
+export function keypadTurn(key, heading) {
+  const sideways = heading === 'left' || heading === 'right';
+  const ways = KEYPAD[key] || [];
+  return ways.length < 2 ? ways[0] : ways.find((dir) => (dir === 'left' || dir === 'right') !== sideways);
+}
+
 export const keyDirection = (event) => (event.ctrlKey || event.metaKey || event.altKey ? null : KEYS[event.code] || null);
 
 // Swipes count while the finger still moves, and one long path can hold many
@@ -39,6 +52,7 @@ export function onSwipe(el, turn) {
     last = dir;
   });
   const end = (e) => { if (e.pointerId === id) id = null; };
+  el.addEventListener('lostpointercapture', end);
   el.addEventListener('pointerup', end);
   el.addEventListener('pointercancel', end);
 }

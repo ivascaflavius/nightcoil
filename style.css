@@ -27,6 +27,9 @@
   }
 }
 
+/* Retro looks the same day and night: the phone is an object, not a page. */
+:root { --lcd: #a9bd74; --lcd-ink: #1e2a12; --shell: #d9694a; --shell2: #b34d31; --bezel: #2b2430; --key: #f6ead6; --key-ink: #3a2a2a; --key2: #ffcf5c; --key-under: #a9432a; }
+
 * { box-sizing: border-box; }
 html, body { position: fixed; inset: 0; height: 100dvh; margin: 0; overflow: hidden; overscroll-behavior: none; }
 body { background: var(--back); color: var(--ink); font: 400 1.0625rem/1.4 Fredoka, system-ui, sans-serif; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
@@ -52,13 +55,18 @@ canvas { display: block; }
 .option { display: grid; grid-template-columns: 4.6em 1fr; align-items: center; gap: 8px; text-align: left; }
 .option.tall { grid-template-columns: 1fr; gap: 4px; }
 
+/* A number between two buttons. */
+.stepper output { display: grid; place-items: center; font-weight: 700; font-size: 1.25rem; }
+.stepper button { background: var(--panel); font-size: 1.4rem; line-height: 1; }
+.stepper [aria-disabled='true'] { opacity: .4; }
+
 /* ---- Menu ---- */
 .menu { height: 100%; max-width: 480px; margin: 0 auto; display: flex; flex-direction: column; justify-content: center; gap: 12px; text-align: center; }
 .menu h1 { font-size: clamp(2.4rem, 9dvh, 4.2rem); font-weight: 700; line-height: .95; letter-spacing: -.01em; }
 .hero { flex: 0 1 300px; min-height: 0; display: grid; place-items: center; overflow: hidden; }
 .update { flex: none; }
 .panel { display: flex; flex-direction: column; gap: 10px; }
-.modes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.modes { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
 .mode { min-height: 74px; padding: 8px 2px; border: 0; border-radius: 16px; background: var(--panel); color: var(--ink); font: inherit; font-size: .95rem; font-weight: 500; display: grid; justify-items: center; align-content: center; gap: 4px; cursor: pointer; transition: transform .08s, background-color .12s; }
 .mode svg { width: 28px; height: 28px; fill: none; stroke: var(--soft); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 .mode[aria-pressed='true'] { box-shadow: inset 0 0 0 3px var(--go); font-weight: 600; }
@@ -135,10 +143,34 @@ canvas { display: block; }
   .menu h1 { font-size: 2.4rem; }
 }
 @media (max-height: 620px) and (orientation: portrait) { .panel { gap: 7px; } .mode { min-height: 64px; } .menu { gap: 8px; } .go { min-height: 50px; } }
-@media (max-width: 379px) { .mode { font-size: .82rem; } .pick button { font-size: .95rem; padding: 4px 2px; } .row .btn.quiet { padding: 8px 9px; } .panel .row { gap: 2px; } }
+@media (max-width: 379px) { .mode { font-size: .8rem; } .modes { gap: 4px; } .pick button { font-size: .95rem; padding: 4px 2px; } .row .btn.quiet { padding: 8px 9px; } .panel .row { gap: 2px; } }
 @media (min-height: 1000px) and (min-width: 600px) and (orientation: portrait) { .menu { max-width: 560px; } .hero { flex-basis: 420px; } }
 
 @media (min-width: 1400px) and (min-height: 760px) { .score { font-size: 3.4rem; } .score small { font-size: 1.1rem; } .goal { font-size: 1.35rem; } .goal span, .effects { font-size: 1.1rem; } }
+
+/* ---- Retro: a phone of our own, chunky and square-shouldered ---- */
+.lcd { border-radius: 8px; border: 6px solid var(--bezel); box-sizing: content-box; }
+.hero .lcd { max-width: calc(100% - 12px); }
+.retro { height: 100%; display: grid; place-items: center; touch-action: none; }
+.handset { width: min(100%, 430px); height: min(100%, 780px); padding: 12px 16px 18px; display: grid; grid-template-rows: minmax(0, 1.05fr) minmax(0, 1fr); gap: 12px; border-radius: 34px 34px 54px 54px; background: var(--shell); box-shadow: inset 0 -10px 0 var(--shell2), inset 0 3px 0 rgb(255 255 255 / .25); }
+.face { min-height: 0; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 8px; justify-items: center; }
+.speaker { display: flex; gap: 6px; padding-top: 2px; }
+.speaker i { width: 26px; height: 6px; border-radius: 3px; background: var(--shell2); }
+.glass { position: relative; width: 100%; height: 100%; min-height: 0; padding: 10px; display: grid; place-items: center; border-radius: 18px; background: var(--bezel); }
+.glass canvas { border-radius: 3px; }
+.lcd-hint { position: absolute; left: 50%; bottom: 27%; transform: translateX(-50%); width: max-content; max-width: 84%; padding: 5px 12px; background: var(--lcd-ink); color: var(--lcd); font: 700 .95rem/1.25 ui-monospace, 'Roboto Mono', Menlo, Consolas, monospace; text-align: center; pointer-events: none; }
+.brand { font-weight: 700; letter-spacing: .12em; text-transform: lowercase; line-height: 1; color: var(--key); }
+.keypad { min-height: 0; display: grid; grid-template: repeat(3, minmax(0, 1fr)) / repeat(3, 1fr); gap: 10px; touch-action: none; padding-bottom: 6px; }
+.keypad button { min-height: 0; padding: 0; border: 0; border-radius: 18px; background: var(--key); color: var(--key-ink); font: 700 1.5rem/1 Fredoka, sans-serif; display: flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer; touch-action: none; box-shadow: 0 5px 0 var(--key-under); transition: transform .05s, box-shadow .05s; }
+.keypad button.main-key { background: var(--key2); }
+.keypad svg { width: 20px; height: 20px; fill: currentColor; opacity: .75; }
+.keypad button:active { transform: translateY(4px); box-shadow: 0 1px 0 var(--key-under); }
+.retro :focus-visible { outline-color: var(--key-ink); }
+@media (min-width: 600px) and (min-height: 860px) { .handset { width: min(92%, 560px); height: min(100%, 1000px); } .keypad button { font-size: 2rem; } .keypad svg { width: 26px; height: 26px; } }
+/* On its side: screen on the left, keys under the right thumb. */
+@media (min-aspect-ratio: 11/10) and (max-height: 560px) {
+  .handset { width: min(100%, 860px); height: 100%; padding: 12px 20px 20px 16px; grid-template: minmax(0, 1fr) / minmax(0, 1.45fr) minmax(0, 1fr); gap: 20px; border-radius: 34px 54px 54px 34px; }
+}
 
 /* ---- Dialogs: the title and the last buttons stay put, the middle scrolls ---- */
 .backdrop { position: fixed; inset: 0; display: flex; align-items: flex-end; justify-content: center; background: var(--dim); }
@@ -163,6 +195,7 @@ canvas { display: block; }
 /* Only with a mouse: on a touch screen a highlight would stay behind after a tap. */
 @media (hover: hover) and (pointer: fine) {
   .btn:not(.quiet):hover:not(:disabled, :active) { filter: brightness(1.08); transform: translateY(-1px); }
+  .keypad button:hover:not(:active) { filter: brightness(1.06); }
   .btn.quiet:hover:not(:disabled, :active) { background-color: color-mix(in srgb, var(--ink) 8%, transparent); }
   .mode:hover:not([aria-pressed='true']), .pick button:hover:not([aria-pressed='true']) { background-color: color-mix(in srgb, var(--ink) 10%, var(--panel)); }
 }

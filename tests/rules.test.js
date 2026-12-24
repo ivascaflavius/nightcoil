@@ -151,3 +151,16 @@ test('the computer plays whole games in every mode, and every state is sound', (
   }
   assert.ok(totals > 600, `only ${totals}`);
 });
+
+test('Retro: steady speed, points by level, and nothing but apples', () => {
+  let s = start({ mode: 'retro', pace: 7 });
+  assert.deepEqual([s.w, s.h, s.pace], [22, 13, 7]);
+  const usual = stepMs(s);
+  for (let i = 0; i < 6; i++) {
+    s = step({ ...s, fruit: [apple(s.snake[0].x + 1, 6)] });
+    assert.ok(s.fruit.every((f) => f.type === 'apple'));
+  }
+  assert.deepEqual([s.score, s.combo, stepMs(s)], [42, 1, usual]);
+  assert.deepEqual([0, 99, 'x'].map((pace) => createState({ mode: 'retro', pace }).pace), [1, 9, 1]);
+  for (let pace = 2; pace <= 9; pace++) assert.ok(stepMs(createState({ mode: 'retro', pace })) < stepMs(createState({ mode: 'retro', pace: pace - 1 })));
+});

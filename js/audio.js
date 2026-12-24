@@ -66,6 +66,9 @@ const SOUNDS = {
   grapes: () => tone(effects, 660, { to: 330, type: 'sine', gain: 0.35, long: 0.5 }),
   level: () => tune([392, 523, 659, 784], 0.09, 0.3),
   over: () => { tone(effects, 240, { to: 90, long: 0.4 }); tone(effects, 120, { to: 60, type: 'square', gain: 0.06, long: 0.3 }); },
+  // Retro: plain square beeps.
+  beep: () => { tone(effects, 880, { type: 'square', gain: 0.09, long: 0.07 }); tone(effects, 1320, { at: ctx.currentTime + 0.07, type: 'square', gain: 0.09, long: 0.08 }); },
+  buzz: () => [330, 262, 196].forEach((freq, i) => tone(effects, freq, { at: ctx.currentTime + i * 0.13, type: 'square', gain: 0.09, long: 0.13 })),
   best: () => tune([523, 659, 784, 1047], 0.1, 0.4),
 };
 

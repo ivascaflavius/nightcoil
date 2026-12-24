@@ -2,7 +2,7 @@
 // Everything saved in the browser goes through here, under one prefix: other
 // apps share this github.io address and its storage.
 
-import { EDGES, MODES, SPEEDS } from './rules.js';
+import { EDGES, MODES, RETRO, SPEEDS } from './rules.js';
 import { cleanRecords, fromOldGame } from './records.js';
 
 const SETTINGS = 'nightcoil.settings.v1';
@@ -14,7 +14,8 @@ const CHOICES = { theme: ['auto', 'light', 'dark'], pad: ['left', 'right', 'off'
 const DEFAULTS = {
   theme: 'auto', language: null, sound: 80, music: 40, muted: false,
   pad: 'right', mode: 'classic', speed: 'normal', edges: 'open',
-  explained: false, // the rules were shown before the first game
+  pace: 5, // Retro's speed level
+  explained: false, explainedRetro: false, // the rules were shown before the first game
 };
 
 const get = (key) => { try { return globalThis.localStorage?.getItem(key) ?? null; } catch (err) { return null; } };
@@ -29,6 +30,7 @@ function load() {
   const all = { ...DEFAULTS, ...saved };
   for (const [name, allowed] of Object.entries(CHOICES)) if (!allowed.includes(all[name])) all[name] = DEFAULTS[name];
   for (const name of ['sound', 'music']) if (!(all[name] >= 0 && all[name] <= 100)) all[name] = DEFAULTS[name];
+  if (!(Number.isInteger(all.pace) && all.pace >= 1 && all.pace <= RETRO.levels)) all.pace = DEFAULTS.pace;
   return all;
 }
 

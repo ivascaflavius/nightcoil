@@ -8,12 +8,13 @@ The classic snake game, planted in a garden at night, for phones, tablets and co
 
 Nothing to download and no account. You can also install it from Settings and play offline.
 
-## Four ways to play
+## Five ways to play
 
 - **Classic:** eat, grow, don't bite yourself. Choose the speed, and open or solid edges.
 - **Daily:** a new garden every day, the same for everyone. Share the link and compare scores.
 - **Rush:** 90 seconds and three apples at once.
 - **Maze:** hedges everywhere, and a new maze every six fruit.
+- **Retro:** big dots, beeps and a keypad, on a chunky old phone. Nine levels.
 
 Eat quickly to build a combo of up to ×5. Stars are worth more but wither. Grapes slow time.
 

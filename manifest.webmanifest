@@ -1,7 +1,7 @@
 {
   "name": "Nightcoil",
   "short_name": "Nightcoil",
-  "description": "A snake game in a night garden, with four ways to play.",
+  "description": "A snake game in a night garden, with five ways to play.",
   "id": "./",
   "start_url": "./",
   "scope": "./",

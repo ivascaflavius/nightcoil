@@ -8,7 +8,11 @@ const number = (v) => (Number.isFinite(v) && v > 0 ? Math.floor(v) : 0);
 const numbers = (v) => Object.fromEntries(Object.entries(v && typeof v === 'object' ? v : {}).map(([k, n]) => [k, number(n)]).filter(([, n]) => n));
 
 // Speed and edges change how hard it is, so each choice has a best of its own.
-export const bestKey = ({ mode, speed, edges }) => (mode === 'rush' ? 'rush' : `${mode}.${speed}.${edges}`);
+// Retro's levels share one: a slower level already earns less.
+export const bestKey = ({ mode, speed, edges }) => {
+  if (mode === 'rush') return 'rush';
+  return mode === 'retro' ? `retro.${edges}` : `${mode}.${speed}.${edges}`;
+};
 
 export const bestFor = (records, game) => (game.mode === 'daily' ? records.days[game.day]?.best : records.best[bestKey(game)]) || 0;
 

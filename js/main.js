@@ -5,11 +5,12 @@
 import { APP_VERSION } from './version.js';
 import { T, LANGUAGES, language } from './text.js';
 import { getRecords, getSettings, saveRecords, saveSettings } from './settings.js';
-import { COMBO_STEPS, EDGES, MAZE_FRUIT, MODES, SLOW_STEPS, SPEEDS, createState, reduce, stepMs, timeLeft } from './rules.js';
+import { COMBO_STEPS, EDGES, MAZE_FRUIT, MODES, RETRO, SLOW_STEPS, SPEEDS, createState, reduce, stepMs, timeLeft } from './rules.js';
 import { addGame, bestFor, dayOf, fromLink, toLink } from './records.js';
 import { chooseTurn } from './bot.js';
 import { createGarden, drawFruit, readColours } from './garden.js';
-import { keyDirection, onPad, onSwipe } from './controls.js';
+import { createRetro } from './retro.js';
+import { KEYPAD, keyDirection, keypadTurn, onPad, onSwipe } from './controls.js';
 import { createNavigation } from './navigation.js';
 import { keepAwake, preventAccidents, watchTouches } from './phone.js';
 import { playSound, setMusic, startAudio, updateSound } from './audio.js';
@@ -59,8 +60,8 @@ const today = () => dayOf(new Date());
 // ---- The chosen game ----
 
 function chosen() {
-  const { mode, speed, edges } = getSettings();
-  return { mode, speed, edges, day: mode === 'daily' ? today() : null, ...linked };
+  const { mode, speed, edges, pace } = getSettings();
+  return { mode, speed, edges, pace, day: mode === 'daily' ? today() : null, ...linked };
 }
 function choose(change) { linked = null; saveSettings(change); playSound('tap'); render(); }
 
@@ -72,8 +73,12 @@ function openLink() {
   history.replaceState(history.state, '', location.pathname + location.search); // a reload then starts as usual
 }
 
+// Retro plays differently enough to be explained on its own.
+const isRetro = () => (screen === 'play' ? state : getSettings()).mode === 'retro';
+const lesson = () => (isRetro() ? 'explainedRetro' : 'explained');
+
 function play() {
-  if (!getSettings().explained) { open('how'); return; }
+  if (!getSettings()[lesson()]) { open('how'); return; }
   state = createState({ seed: Math.floor(Math.random() * 2 ** 32), ...chosen() });
   waiting = false;
   result = null;
@@ -104,6 +109,39 @@ const playScreen = h('div', { class: 'play' },
   h('div', { class: 'effects' }, hud.combo, hud.slow),
   stage, pad);
 
+// ---- Retro's own play screen: an old phone of our own design ----
+
+const lcd = h('canvas', { role: 'img', 'aria-label': T.garden });
+const retro = createRetro(lcd);
+const lcdHint = h('div', { class: 'lcd-hint', 'aria-live': 'polite' });
+const glass = h('div', { class: 'glass', onclick: () => { if (performance.now() - lastTurn > 400) begin(); } }, lcd, lcdHint);
+const keypad = h('div', { class: 'keypad', role: 'group', 'aria-label': T.pad }, Array.from({ length: 9 }, (_, i) => {
+  const key = i + 1;
+  const ways = KEYPAD[key];
+  const press = () => { if (ways) steer(keypadTurn(key, state.turns.at(-1) || state.dir)); else if (state.status === 'ready' || waiting) begin(); else pause(); };
+  const mark = ways ? svg(24, ways.length > 1 ? 'M4 4h15L4 19z' : ARROW) : svg(24, 'M7 5h4v14H7zM13 5h4v14h-4z');
+  mark.style.rotate = { 3: '90deg', 9: '180deg', 7: '-90deg', 4: '-90deg', 6: '90deg', 8: '180deg' }[key] || '0deg';
+  const el = h('button', { type: 'button', class: ways?.length === 1 ? 'main-key' : '', 'aria-label': ways ? ways.map((d) => T.directions[d]).join(' / ') : T.pause },
+    h('span', { 'aria-hidden': 'true' }, String(key)), mark);
+  // On press, not on release: the snake doesn't wait. A click without a
+  // pointer comes from a keyboard or a screen reader. Pause opens a dialog,
+  // so it waits for the click, or the finger would land on what appears.
+  if (ways) el.addEventListener('pointerdown', (e) => { if (!e.button) press(); });
+  el.addEventListener('click', (e) => { if (!ways || e.detail === 0) press(); });
+  return el;
+}));
+const retroScreen = h('div', { class: 'retro' }, h('div', { class: 'handset' },
+  h('div', { class: 'face' }, h('div', { class: 'speaker', 'aria-hidden': 'true' }, h('i'), h('i'), h('i')), glass, h('div', { class: 'brand', 'aria-hidden': 'true' }, T.title)),
+  keypad));
+
+function updateRetro() {
+  const best = Math.max(bestFor(getRecords(), state), state.score);
+  lcd.setAttribute('aria-label', `${T.garden}. ${T.score} ${state.score}, ${T.best} ${best}`);
+  lcdHint.hidden = !(state.status === 'ready' || waiting);
+  put(lcdHint, lcdHint.hidden ? '' : mouse.matches ? T.readyKeys : T.readyTouch);
+}
+const drawRetro = (now) => retro.draw(state, Math.max(bestFor(getRecords(), state), state.score), now);
+
 // Only touches the page where something changed.
 const put = (el, text) => { if (el.textContent !== text) el.textContent = text; };
 function effect(el, on, left) {
@@ -112,6 +150,7 @@ function effect(el, on, left) {
 }
 
 function updateHud() {
+  if (state.mode === 'retro') { updateRetro(); return; }
   const best = Math.max(bestFor(getRecords(), state), state.score);
   put(hud.score, String(state.score));
   put(hud.best, `${T.best} ${best}`);
@@ -152,15 +191,16 @@ function frame(now) {
     saved += gone;
     while (moving() && saved >= stepMs(state)) { saved -= stepMs(state); advance(now); }
   }
-  if (screen === 'play') garden.draw(state, progress(), now);
-  if (moving() || (screen === 'play' && garden.busy())) running = requestAnimationFrame(frame);
+  if (screen === 'play') { if (state.mode === 'retro') drawRetro(now); else garden.draw(state, progress(), now); }
+  if (moving() || (screen === 'play' && (state.mode === 'retro' ? retro.busy(now) : garden.busy()))) running = requestAnimationFrame(frame);
 }
 
 function advance(now) {
   state = reduce(state, { type: 'step' });
-  garden.react(state.events, state, now);
+  const old = state.mode === 'retro';
+  if (!old) garden.react(state.events, state, now);
   for (const e of state.events) {
-    if (e.type === 'eat') playSound(e.fruit, e.combo);
+    if (e.type === 'eat') playSound(old ? 'beep' : e.fruit, e.combo);
     if (e.type === 'level') { playSound('level'); saved = 0; deafUntil = now + 500; }
     if (e.type === 'over') finish();
   }
@@ -173,7 +213,8 @@ function finish() {
   const finished = state;
   const died = !['time', 'full'].includes(state.cause);
   result = { isBest };
-  playSound(died && !isBest ? 'over' : isBest ? 'best' : 'level');
+  if (died && state.mode === 'retro') retro.died(performance.now());
+  playSound(state.mode === 'retro' ? 'buzz' : died && !isBest ? 'over' : isBest ? 'best' : 'level');
   if (died) navigator.vibrate?.(60);
   // A moment to see what happened, and for the thumb to stop.
   setTimeout(() => { if (state === finished && screen === 'play') open('over'); }, 750);
@@ -200,6 +241,8 @@ function steer(dir) {
 const heroBoard = h('canvas', { 'aria-hidden': 'true' });
 const hero = h('div', { class: 'hero' }, heroBoard);
 const heroGarden = createGarden(heroBoard);
+const heroRetro = createRetro(heroBoard);
+function drawDemo(t, now) { if (demo.mode === 'retro') heroRetro.draw(demo, demo.score, now); else heroGarden.draw(demo, t, now); }
 let demo = null;
 let demoFrame = 0;
 let demoUntil = 0;
@@ -209,14 +252,15 @@ function planDemo() {
   if (screen !== 'menu' || high < 90 || wide < 200) { hero.style.visibility = 'hidden'; demo = null; return; }
   hero.style.visibility = '';
   const cell = Math.max(20, Math.min(30, wide / 15));
-  const size = { w: Math.max(9, Math.floor(wide / cell) - 1), h: Math.max(3, Math.min(13, Math.floor(high / cell) - 1)) };
   const { mode, edges } = getSettings();
+  const size = mode === 'retro' ? { w: RETRO.w, h: RETRO.h } : { w: Math.max(9, Math.floor(wide / cell) - 1), h: Math.max(3, Math.min(13, Math.floor(high / cell) - 1)) };
   if (!demo || demo.w !== size.w || demo.h !== size.h || demo.mode !== mode || demo.asked !== edges) {
     demo = { ...createState({ mode, edges, day: today(), seed: Math.floor(Math.random() * 1e9), ...size }), asked: edges };
     for (let i = 0; i < 25; i++) demo = stepDemo(demo);
   }
-  heroGarden.resize(wide, high, size);
-  heroGarden.draw(demo, 1, 1000);
+  heroBoard.classList.toggle('lcd', mode === 'retro');
+  (mode === 'retro' ? heroRetro : heroGarden).resize(wide, high, size);
+  drawDemo(1, 1000);
   playDemo();
 }
 function stepDemo(d) {
@@ -233,8 +277,8 @@ function playDemo() {
     if (!demo || screen !== 'menu' || dialog || document.hidden || now > demoUntil) return;
     gone += Math.min(100, now - last);
     last = now;
-    while (gone >= 170) { gone -= 170; demo = stepDemo(demo); heroGarden.react(demo.events, demo, now); }
-    heroGarden.draw(demo, gone / 170, now);
+    while (gone >= 170) { gone -= 170; demo = stepDemo(demo); if (demo.mode !== 'retro') heroGarden.react(demo.events, demo, now); }
+    drawDemo(gone / 170, now);
     demoFrame = requestAnimationFrame(tick);
   };
   demoFrame = requestAnimationFrame(tick);
@@ -247,11 +291,24 @@ function stirDemo() {
 
 // ---- Screens ----
 
+// Nine buttons side by side would be too small for a thumb.
+function levelOption() {
+  const { pace } = getSettings();
+  const change = (by, label, sign) => {
+    const el = h('button', { type: 'button', 'aria-label': label, onclick: () => { if (pace + by >= 1 && pace + by <= RETRO.levels) choose({ pace: pace + by }); } }, sign);
+    el.setAttribute('aria-disabled', String(pace + by < 1 || pace + by > RETRO.levels));
+    return el;
+  };
+  return h('div', { class: 'option' }, h('span', {}, T.level),
+    h('div', { class: 'pick stepper', role: 'group', 'aria-label': T.level }, change(-1, T.slower, '−'), h('output', {}, String(pace)), change(1, T.faster, '+')));
+}
+
 const ICONS = {
   classic: ['M5 21h11a5 5 0 0 0 0-10h-4a4 4 0 0 1 0-8h9', 'M23 3h.1'],
   daily: ['M5 6h18v17H5z', 'M5 12h18M10 3v5M18 3v5', 'M14 17.5h.1'],
   rush: ['M14 7a9 9 0 1 0 .1 0', 'M14 11v5l3 2M11 3h6'],
   maze: ['M4 4h20v20H4', 'M4 10v14M10 4v13h8v-6'],
+  retro: ['M8 3h12v22H8z', 'M11.5 7h5v5h-5z', 'M11.5 17h.1M16.5 17h.1M11.5 21h.1M16.5 21h.1'],
 };
 
 const screens = {
@@ -268,8 +325,8 @@ const screens = {
       h('div', { class: 'panel' },
         h('div', { class: 'modes' }, MODES.map((id) => h('button', { type: 'button', class: 'mode', 'aria-pressed': String(id === mode), onclick: () => choose({ mode: id }) }, svg(28, ...ICONS[id]), h('span', {}, T.modes[id])))),
         h('div', { class: 'about-mode soft' }, h('p', {}, info, best > 0 && ` ${T.best}: ${best}.`)),
-        h('div', { class: `options${mode === 'classic' || mode === 'maze' ? '' : ' none'}` },
-          option(T.speed, T.speeds, SPEEDS, game.speed, (speed) => choose({ speed })),
+        h('div', { class: `options${mode === 'daily' || mode === 'rush' ? ' none' : ''}` },
+          mode === 'retro' ? levelOption() : option(T.speed, T.speeds, SPEEDS, game.speed, (speed) => choose({ speed })),
           option(T.edges, T.edgeNames, EDGES, game.edges, (edges) => choose({ edges }))),
         button(T.play, play, 'go'),
         h('div', { class: 'row' },
@@ -278,6 +335,7 @@ const screens = {
           button(T.about, () => open('about'), 'quiet'))));
   },
   play: () => {
+    if (state.mode === 'retro') return retroScreen;
     playScreen.className = `play pad-${getSettings().pad}`;
     return playScreen;
   },
@@ -319,7 +377,8 @@ function recordList() {
   const { best, days, games, fruit, longestSnake, longestTime } = getRecords();
   if (!games) return [h('p', { class: 'soft' }, T.noRecords)];
   const names = Object.entries(best).sort(([a], [b]) => a.localeCompare(b)).map(([key, score]) => {
-    const [mode, speed, edges] = key.split('.');
+    const parts = key.split('.');
+    const [mode, speed, edges] = parts[0] === 'retro' ? ['retro', '', parts[1]] : parts;
     return T.modes[mode] && [[T.modes[mode], T.speeds[speed], T.edgeNames[edges]].filter(Boolean).join(', '), score];
   }).filter(Boolean);
   const recent = Object.entries(days).sort(([a], [b]) => (a < b ? 1 : -1)).slice(0, 7).map(([day, d]) => [`${T.modes.daily}, ${dayName(day)}`, d.best]);
@@ -336,12 +395,14 @@ const dialogs = {
   how: () => ({
     title: T.how,
     body: [
+      ...(isRetro() ? [h('p', { class: 'left touch-only' }, T.rules.retroTouch), h('p', { class: 'left mouse-only' }, T.rules.retroKeys), h('p', { class: 'left' }, T.rules.retroPoints), h('p', { class: 'left' }, T.rules.edges)] : [
       h('p', { class: 'left touch-only' }, T.rules.touch), h('p', { class: 'left mouse-only' }, T.rules.keys),
       h('div', { class: 'lesson' }, Object.entries(T.fruit).map(([type, words]) => [fruitPicture(type), h('span', {}, words)])),
       h('p', { class: 'left' }, T.rules.combo), h('p', { class: 'left' }, T.rules.edges),
+      ]),
     ],
-    end: [screen === 'menu' && !getSettings().explained
-      ? button(T.start, () => { saveSettings({ explained: true }); play(); }) : button(T.close, close, 'quiet')],
+    end: [screen === 'menu' && !getSettings()[lesson()]
+      ? button(T.start, () => { saveSettings({ [lesson()]: true }); play(); }) : button(T.close, close, 'quiet')],
   }),
   over: () => ({
     title: state.cause === 'full' ? T.won : T.over,
@@ -349,7 +410,7 @@ const dialogs = {
       h('p', { class: 'soft' }, T.causes[state.cause]),
       h('p', { class: 'final', 'aria-label': `${T.score} ${state.score}` }, String(state.score)),
       result.isBest ? h('p', { class: 'new-best' }, T.newBest) : h('p', { class: 'soft' }, `${T.best} ${bestFor(getRecords(), state)}`),
-      facts([[T.fruitEaten, state.eaten], [T.longestSnake, state.longest], [T.bestCombo, `×${Math.max(1, state.bestCombo)}`], [T.time, clock(state.time)]]),
+      facts([[T.fruitEaten, state.eaten], [T.longestSnake, state.longest], state.mode === 'retro' ? [T.level, state.pace] : [T.bestCombo, `×${Math.max(1, state.bestCombo)}`], [T.time, clock(state.time)]]),
     ],
     end: [button(T.menu, () => go('menu'), 'quiet'), toLink(state) && button(T.share, share, 'quiet'), button(T.again, play)],
   }),
@@ -396,13 +457,19 @@ function render() {
   shown = dialog;
   const playing = screen === 'play' && !dialog;
   keepAwake(playing ? 5 : 0);
-  setMusic(playing && state.status !== 'over');
+  setMusic(playing && state.status !== 'over' && state.mode !== 'retro'); // only beeps there
   navigation.refresh();
   layout();
 }
 
 function layout() {
-  if (screen === 'play') {
+  if (screen === 'play' && state.mode === 'retro') {
+    const { paddingLeft, paddingTop } = getComputedStyle(glass);
+    retro.resize(glass.clientWidth - parseFloat(paddingLeft) * 2, glass.clientHeight - parseFloat(paddingTop) * 2, state);
+    updateHud();
+    drawRetro(performance.now());
+    wake();
+  } else if (screen === 'play') {
     garden.resize(stage.clientWidth, stage.clientHeight, state, 44);
     updateHud();
     garden.draw(state, progress(), performance.now());
@@ -444,8 +511,10 @@ preventAccidents();
 watchTouches();
 startAudio();
 onSwipe(playScreen, steer);
+onSwipe(retroScreen, steer);
 onPad(pad, steer);
 new ResizeObserver(() => { if (screen === 'play') layout(); }).observe(stage);
+new ResizeObserver(() => { if (screen === 'play') layout(); }).observe(glass);
 new ResizeObserver(() => { if (screen === 'menu') planDemo(); }).observe(hero);
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { recolour(); layout(); });
 // Not on 'blur', which also fires for a select, the developer tools or a
@@ -456,7 +525,9 @@ window.addEventListener('hashchange', () => { openLink(); if (screen === 'menu')
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') { if (dialog === 'over') go('menu'); else if (dialog) close(); else pause(); return; }
   if (screen !== 'play' || dialog) return;
-  const dir = keyDirection(e);
+  const digit = state.mode === 'retro' && /^Digit([1-9])$/.exec(e.code)?.[1];
+  if (digit === '5') { if (!e.repeat) { if (state.status === 'ready' || waiting) begin(); else pause(); } return; }
+  const dir = keyDirection(e) || (digit && keypadTurn(digit, state.turns.at(-1) || state.dir));
   if (dir) { e.preventDefault(); if (!e.repeat) steer(dir); return; }
   if ((e.code === 'Space' || e.code === 'KeyP') && !e.repeat) {
     e.preventDefault();
