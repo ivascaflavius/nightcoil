@@ -16,7 +16,7 @@ import { playSound, setMusic, startAudio, updateSound } from './audio.js';
 import * as Updates from './updates.js';
 
 const PROFILE = 'https://github.com/ivascaflavius';
-const REPOSITORY = `${PROFILE}/snake`;
+const REPOSITORY = `${PROFILE}/nightcoil`;
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const mouse = matchMedia('(hover: hover) and (pointer: fine)');
 

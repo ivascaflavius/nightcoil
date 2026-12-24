@@ -5,8 +5,11 @@
 import { EDGES, MODES, SPEEDS } from './rules.js';
 import { cleanRecords, fromOldGame } from './records.js';
 
-const SETTINGS = 'snake.settings.v1';
-const RECORDS = 'snake.records.v1';
+const SETTINGS = 'nightcoil.settings.v1';
+const RECORDS = 'nightcoil.records.v1';
+// The game used to be called Snake. What was saved then is still read, until
+// something newer is saved under the new name.
+const OLD = { [SETTINGS]: 'snake.settings.v1', [RECORDS]: 'snake.records.v1' };
 const CHOICES = { theme: ['auto', 'light', 'dark'], pad: ['left', 'right', 'off'], mode: MODES, speed: SPEEDS, edges: EDGES };
 const DEFAULTS = {
   theme: 'auto', language: null, sound: 80, music: 40, muted: false,
@@ -16,7 +19,8 @@ const DEFAULTS = {
 
 const get = (key) => { try { return globalThis.localStorage?.getItem(key) ?? null; } catch (err) { return null; } };
 const set = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch (err) { /* full or blocked: it still works, it just isn't saved */ } };
-const read = (key) => { try { return JSON.parse(get(key)); } catch (err) { return null; } };
+const latest = (key) => get(key) ?? get(OLD[key]);
+const read = (key) => { try { return JSON.parse(latest(key)); } catch (err) { return null; } };
 
 function load() {
   const saved = read(SETTINGS);
@@ -32,6 +36,6 @@ let settings = load();
 export const getSettings = () => settings;
 export function saveSettings(change) { settings = { ...settings, ...change }; set(SETTINGS, settings); }
 
-let records = get(RECORDS) === null ? fromOldGame(get) : cleanRecords(read(RECORDS));
+let records = latest(RECORDS) === null ? fromOldGame(get) : cleanRecords(read(RECORDS));
 export const getRecords = () => records;
 export function saveRecords(next) { records = next; set(RECORDS, records); }

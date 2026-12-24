@@ -8,8 +8,9 @@
 // an update. The publishing step writes it (tools/stamp.js).
 
 const BUILD = 'dev';
-const PREFIX = 'snake-'; // other apps share this github.io address, and so the same cache storage
+const PREFIX = 'nightcoil-'; // other apps share this github.io address, and so the same cache storage
 const CACHE = PREFIX + BUILD;
+const OLD_PREFIX = 'snake-'; // the game's first name
 
 const FILES = [
   './',
@@ -45,7 +46,7 @@ self.addEventListener('install', (event) => {
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(caches.keys()
-    .then((names) => Promise.all(names.filter((name) => name.startsWith(PREFIX) && name !== CACHE).map((name) => caches.delete(name))))
+    .then((names) => Promise.all(names.filter((name) => (name.startsWith(PREFIX) || name.startsWith(OLD_PREFIX)) && name !== CACHE).map((name) => caches.delete(name))))
     .then(() => self.clients.claim()));
 });
 

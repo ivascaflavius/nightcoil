@@ -4,7 +4,7 @@
 const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
 export const en = {
-  title: 'Snake',
+  title: 'Nightcoil',
   play: 'Play',
   again: 'Play again',
   start: 'Start',
@@ -65,8 +65,8 @@ export const en = {
   bestCombo: 'Best combo',
   share: 'Share',
   copied: 'Link copied',
-  shareDaily: (day, score) => `I scored ${score} in the Snake garden of ${day}. Your turn:`,
-  shareMaze: (score) => `I scored ${score} in this Snake maze. Your turn:`,
+  shareDaily: (day, score) => `I scored ${score} in the Nightcoil garden of ${day}. Your turn:`,
+  shareMaze: (score) => `I scored ${score} in this Nightcoil maze. Your turn:`,
   games: 'Games played',
   longestSnake: 'Longest snake',
   longestTime: 'Longest game',

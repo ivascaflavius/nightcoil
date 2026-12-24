@@ -3,7 +3,7 @@
 export const count = (n, one, many) => (n === 1 ? one : `${n} ${n !== 0 && (n % 100 === 0 || n % 100 > 19) ? 'de ' : ''}${many}`);
 
 export const ro = {
-  title: 'Snake',
+  title: 'Nightcoil',
   play: 'Joacă',
   again: 'Joacă din nou',
   start: 'Începe',
@@ -64,8 +64,8 @@ export const ro = {
   bestCombo: 'Cel mai bun combo',
   share: 'Trimite',
   copied: 'Link copiat',
-  shareDaily: (day, score) => `Am făcut ${count(score, 'un punct', 'puncte')} în grădina Snake din ${day}. E rândul tău:`,
-  shareMaze: (score) => `Am făcut ${count(score, 'un punct', 'puncte')} în labirintul ăsta din Snake. E rândul tău:`,
+  shareDaily: (day, score) => `Am făcut ${count(score, 'un punct', 'puncte')} în grădina Nightcoil din ${day}. E rândul tău:`,
+  shareMaze: (score) => `Am făcut ${count(score, 'un punct', 'puncte')} în labirintul ăsta din Nightcoil. E rândul tău:`,
   games: 'Jocuri jucate',
   longestSnake: 'Cel mai lung șarpe',
   longestTime: 'Cel mai lung joc',

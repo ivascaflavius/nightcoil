@@ -1,9 +1,9 @@
 {
-  "name": "snake",
-  "version": "2.0.0",
+  "name": "nightcoil",
+  "version": "2.1.0",
   "private": true,
   "license": "MIT",
-  "description": "Snake in a night garden, with four ways to play.",
+  "description": "A snake game in a night garden, with four ways to play.",
   "type": "module",
   "scripts": {
     "test": "node --test tests/*.test.js",

@@ -1,10 +1,10 @@
-![Snake](art/cover.png)
+![Nightcoil](art/cover.png)
 
-# Snake
+# Nightcoil
 
-The classic, planted in a garden at night, for phones, tablets and computers.
+The classic snake game, planted in a garden at night, for phones, tablets and computers.
 
-### [▶ Play it now](https://ivascaflavius.github.io/snake/)
+### [▶ Play it now](https://ivascaflavius.github.io/nightcoil/)
 
 Nothing to download and no account. You can also install it from Settings and play offline.
 

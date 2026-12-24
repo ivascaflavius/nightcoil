@@ -1,6 +1,6 @@
-# Snake: specification
+# Nightcoil: specification
 
-A browser game: classic Snake, planted in a garden at night. Plain HTML, CSS and JavaScript modules, no framework and no build step, published on GitHub Pages. This file describes the game as it is; change it together with the code.
+A browser game: the classic snake game, planted in a garden at night. Plain HTML, CSS and JavaScript modules, no framework and no build step, published on GitHub Pages. This file describes the game as it is; change it together with the code.
 
 ## Aims
 
@@ -75,7 +75,7 @@ English and Romanian, from the device or Settings. All wording is in `js/text/`.
 
 ## Saved on the device
 
-`snake.settings.v1` and `snake.records.v1`. Records from the first version of the game are carried over as Classic, Normal, Open. The last 60 daily gardens are kept.
+`nightcoil.settings.v1` and `nightcoil.records.v1`. What was saved while the game was still called Snake (`snake.*`) is carried over. Records from the first version of the game are carried over as Classic, Normal, Open. The last 60 daily gardens are kept.
 
 ## Installing, offline and updates
 
