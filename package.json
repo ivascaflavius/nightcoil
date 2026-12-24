@@ -6,6 +6,7 @@
   "description": "Snake in a night garden, with four ways to play.",
   "type": "module",
   "scripts": {
-    "test": "node --test tests/*.test.js"
+    "test": "node --test tests/*.test.js",
+    "stamp": "node tools/stamp.js"
   }
 }

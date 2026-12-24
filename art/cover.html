@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<meta charset="utf-8">
+<title>Snake cover</title>
+<link rel="stylesheet" href="../style.css">
+<style>
+  body { display: grid; place-items: center; }
+  h1 { position: absolute; font-size: 210px; font-weight: 700; line-height: 1; letter-spacing: -.01em; color: var(--ink); -webkit-text-stroke: 34px var(--lawn); paint-order: stroke fill; }
+</style>
+<canvas></canvas>
+<h1>Snake</h1>
+<script type="module">
+  // Drawn with the game's own code, so it always looks like the game.
+  import { createGarden } from '../js/garden.js';
+  import { createState } from '../js/rules.js';
+  const garden = createGarden(document.querySelector('canvas'));
+  const path = (...turns) => {
+    const cells = [{ x: 4, y: 11 }];
+    for (const [dx, dy, n] of turns) for (let i = 0; i < n; i++) cells.push({ x: cells.at(-1).x + dx, y: cells.at(-1).y + dy });
+    return cells.reverse();
+  };
+  const state = {
+    ...createState({ w: 27, h: 13, edges: 'solid' }), dir: 'right', time: 0,
+    snake: path([-1, 0, 3], [0, -1, 10], [1, 0, 21], [0, 1, 1]).concat([]),
+    walls: [[24, 9], [24, 10], [24, 11], [23, 11], [22, 11], [6, 11], [7, 11], [8, 11], [25, 2], [25, 3]].map(([x, y]) => ({ x, y })),
+    fruit: [{ x: 24, y: 5, type: 'apple' }, { x: 13, y: 11, type: 'star' }, { x: 18, y: 11, type: 'grapes' }, { x: 11, y: 11, type: 'apple' }].map((f) => ({ ...f, left: 99 })),
+  };
+  state.snake.unshift({ x: 23, y: 2 });
+  document.fonts.load('700 200px Fredoka').then(() => { garden.resize(1280, 640, state); garden.draw(state, 1, 9300); });
+</script>
+</html>

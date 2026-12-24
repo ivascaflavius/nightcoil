@@ -77,6 +77,13 @@ English and Romanian, from the device or Settings. All wording is in `js/text/`.
 
 `snake.settings.v1` and `snake.records.v1`. Records from the first version of the game are carried over as Classic, Normal, Open. The last 60 daily gardens are kept.
 
+## Installing, offline and updates
+
+- Installable, and plays without a connection. Install is in Settings.
+- `sw.js` keeps one whole build. A new one downloads in the background, and an Update button then shows on the menu, never during a game.
+- `BUILD` in `sw.js` is a fingerprint of every file. **After any change run `npm run stamp`**, or the tests fail. GitHub Pages publishes `main` as it is, so nothing else does it.
+- For a release worth a number, raise it in `js/version.js` and `package.json`.
+
 ## Files
 
 | File | Job |
@@ -89,8 +96,17 @@ English and Romanian, from the device or Settings. All wording is in `js/text/`.
 | `js/audio.js` | Effects and music |
 | `js/settings.js` | Reading and saving on the device |
 | `js/navigation.js`, `js/phone.js` | Back button, keeping the screen lit |
+| `js/updates.js`, `sw.js` | Installing, offline, updates |
+| `art/cover.html` | The link preview. Open it at 1280 × 640 and save the picture as `art/cover.png` |
 | `js/records.js` | Best scores, totals, days and links. Pure |
 
 ## Testing
 
-`npm test`, with Node's own runner and no packages. The computer player plays whole games in every mode while each state is checked.
+`npm test`, with Node's own runner and no packages. The computer player plays whole games in every mode while each state is checked. The same tests run on GitHub after every push to `main`.
+
+## Ideas for later
+
+- **Shed:** drop part of the tail as a hedge to escape, then live with the maze you made.
+- **Ghost:** race your own best try in the daily garden.
+- **Seasons:** snow, autumn leaves and spring blossom, following the calendar.
+- **Two snakes:** sharing one screen, or online.

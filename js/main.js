@@ -13,6 +13,7 @@ import { keyDirection, onPad, onSwipe } from './controls.js';
 import { createNavigation } from './navigation.js';
 import { keepAwake, preventAccidents, watchTouches } from './phone.js';
 import { playSound, setMusic, startAudio, updateSound } from './audio.js';
+import * as Updates from './updates.js';
 
 const PROFILE = 'https://github.com/ivascaflavius';
 const REPOSITORY = `${PROFILE}/snake`;
@@ -20,7 +21,7 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const mouse = matchMedia('(hover: hover) and (pointer: fine)');
 
 let screen = 'menu'; // menu | play
-let dialog = null; // pause | how | over | settings | records | about
+let dialog = null; // pause | how | over | settings | records | about | install | tabs
 let shown = null; // the dialog on screen, which only slides in once
 let state = null;
 let waiting = false; // after a pause: the snake stays until the next turn
@@ -262,6 +263,8 @@ const screens = {
     const info = mode === 'daily' ? T.modeInfo.daily(dayName(game.day), days[game.day]?.tries || 0) : T.modeInfo[mode];
     return h('div', { class: 'menu' },
       h('h1', {}, T.title), hero,
+      // Only here, so an update never interrupts a game.
+      Updates.updateReady() && button(T.update, async () => { if (!await Updates.switchToUpdate()) open('tabs'); }, 'update'),
       h('div', { class: 'panel' },
         h('div', { class: 'modes' }, MODES.map((id) => h('button', { type: 'button', class: 'mode', 'aria-pressed': String(id === mode), onclick: () => choose({ mode: id }) }, svg(28, ...ICONS[id]), h('span', {}, T.modes[id])))),
         h('div', { class: 'about-mode soft' }, h('p', {}, info, best > 0 && ` ${T.best}: ${best}.`)),
@@ -357,8 +360,11 @@ const dialogs = {
       option(T.theme, T.themes, Object.keys(T.themes), getSettings().theme, (theme) => { saveSettings({ theme }); applyTheme(); render(); }),
       option(T.pad, T.pads, Object.keys(T.pads), getSettings().pad, (id) => { saveSettings({ pad: id }); render(); }, 'touch-only'),
       ...volumes(), mute(),
+      ...(screen === 'menu' && Updates.canInstall() ? [button(T.install, () => (Updates.isApple() ? open('install') : Updates.install()))] : []),
     ].filter((el) => !el.classList.contains('gone')), // changing the language reloads, which would end the game
   }),
+  install: () => ({ title: T.install, body: [h('p', {}, T.installApple)] }),
+  tabs: () => ({ title: T.update, body: [h('p', {}, T.otherTab)] }),
   records: () => ({ title: T.records, body: recordList() }),
   about: () => ({
     title: T.about,
@@ -444,7 +450,7 @@ new ResizeObserver(() => { if (screen === 'menu') planDemo(); }).observe(hero);
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { recolour(); layout(); });
 // Not on 'blur', which also fires for a select, the developer tools or a
 // click on another window.
-document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); else if (screen === 'menu') playDemo(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); else if (screen === 'menu') { Updates.lookForUpdate(); playDemo(); } });
 for (const type of ['pointerdown', 'pointermove', 'keydown']) document.addEventListener(type, stirDemo, { passive: true });
 window.addEventListener('hashchange', () => { openLink(); if (screen === 'menu') render(); });
 document.addEventListener('keydown', (e) => {
@@ -458,5 +464,6 @@ document.addEventListener('keydown', (e) => {
   }
 });
 demoUntil = performance.now() + 40000;
+Updates.startUpdates(() => { if (screen === 'menu' && (!dialog || dialog === 'settings')) render(); });
 render();
 document.fonts?.ready.then(() => layout());

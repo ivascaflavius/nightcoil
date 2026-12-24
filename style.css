@@ -56,6 +56,7 @@ canvas { display: block; }
 .menu { height: 100%; max-width: 480px; margin: 0 auto; display: flex; flex-direction: column; justify-content: center; gap: 12px; text-align: center; }
 .menu h1 { font-size: clamp(2.4rem, 9dvh, 4.2rem); font-weight: 700; line-height: .95; letter-spacing: -.01em; }
 .hero { flex: 0 1 300px; min-height: 0; display: grid; place-items: center; overflow: hidden; }
+.update { flex: none; }
 .panel { display: flex; flex-direction: column; gap: 10px; }
 .modes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
 .mode { min-height: 74px; padding: 8px 2px; border: 0; border-radius: 16px; background: var(--panel); color: var(--ink); font: inherit; font-size: .95rem; font-weight: 500; display: grid; justify-items: center; align-content: center; gap: 4px; cursor: pointer; transition: transform .08s, background-color .12s; }
@@ -124,8 +125,9 @@ canvas { display: block; }
 
   .menu { max-width: 1040px; display: grid; grid-template: auto auto / minmax(0, 1fr) minmax(320px, 440px); align-content: center; column-gap: 32px; }
   .menu h1 { align-self: end; }
-  .hero { align-self: start; height: min(420px, 100dvh - 112px); width: 100%; place-items: start center; }
+  .hero { grid-area: 2 / 1; align-self: start; height: min(420px, 100dvh - 112px); width: 100%; place-items: start center; }
   .panel { grid-area: 1 / 2 / 3 / 3; align-self: center; }
+  .update { grid-area: 2 / 1; place-self: end center; z-index: 1; margin-bottom: 14px; }
 }
 @media (min-aspect-ratio: 11/10) and (max-height: 480px) {
   .panel { gap: 6px; } .mode { min-height: 58px; padding: 4px; } .mode svg { width: 22px; height: 22px; } .go { min-height: 46px; font-size: 1.15rem; }
