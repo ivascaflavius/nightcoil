@@ -41,11 +41,10 @@ Then open <http://localhost:4173>. Add `?sw` to the address to try it offline.
 With Node 22 or newer:
 
 ```bash
-npm run stamp   # after any change, so installed copies notice it
 npm test
 ```
 
-GitHub Pages publishes `main` as it is. How everything works is in [SPEC.md](SPEC.md).
+Every push to `main` runs the tests, then publishes to GitHub Pages. How everything works is in [SPEC.md](SPEC.md).
 
 ## Credits
 

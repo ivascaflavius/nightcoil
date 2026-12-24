@@ -24,8 +24,13 @@ test('the offline copy holds every file', () => {
   for (const { src } of JSON.parse(read('manifest.webmanifest')).icons) assert.ok(listed.includes(src), src);
 });
 
-test('the build is stamped, so open copies notice the update', () => {
-  assert.equal(sw.match(/const BUILD = '([^']*)'/)[1], fingerprint(), 'run: npm run stamp');
+test('publishing copies everything, and stamps the build', () => {
+  const workflow = read('.github/workflows/pages.yml');
+  const copied = workflow.match(/cp -r (.*?) _site/)[1].split(' ');
+  assert.deepEqual([...listed, 'sw.js', 'art/cover.png'].map((f) => f.split('/')[0]).filter((f) => f !== '.' && !copied.includes(f)), []);
+  assert.ok(workflow.includes('npm run stamp'));
+  assert.match(sw, /const BUILD = 'dev';/);
+  assert.match(fingerprint(), /^[0-9a-f]{12}$/);
 });
 
 test('the picture shown when the link is shared exists', () => {

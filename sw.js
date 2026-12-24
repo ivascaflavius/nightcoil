@@ -5,9 +5,9 @@
 // (js/updates.js), which it only does from the menu.
 //
 // BUILD is a fingerprint of all the files, which is what makes the browser see
-// an update. After any change run `npm run stamp`; the tests fail until then.
+// an update. The publishing step writes it (tools/stamp.js).
 
-const BUILD = '61f687c10249';
+const BUILD = 'dev';
 const PREFIX = 'snake-'; // other apps share this github.io address, and so the same cache storage
 const CACHE = PREFIX + BUILD;
 

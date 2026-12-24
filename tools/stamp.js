@@ -1,6 +1,6 @@
 // stamp.js
 // Writes a fingerprint of every file the game uses into sw.js. Browsers only
-// notice an update when sw.js itself changes. Run it with `npm run stamp`.
+// notice an update when sw.js itself changes. The publishing step runs it.
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';

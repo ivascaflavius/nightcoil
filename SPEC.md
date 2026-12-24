@@ -81,7 +81,7 @@ English and Romanian, from the device or Settings. All wording is in `js/text/`.
 
 - Installable, and plays without a connection. Install is in Settings.
 - `sw.js` keeps one whole build. A new one downloads in the background, and an Update button then shows on the menu, never during a game.
-- `BUILD` in `sw.js` is a fingerprint of every file. **After any change run `npm run stamp`**, or the tests fail. GitHub Pages publishes `main` as it is, so nothing else does it.
+- Every push to `main` runs the tests and, if they pass, publishes to GitHub Pages (`.github/workflows/pages.yml`). It writes a fingerprint of all files into `BUILD` in `sw.js`, which is how open copies notice an update. The repository keeps `dev` there.
 - For a release worth a number, raise it in `js/version.js` and `package.json`.
 
 ## Files
@@ -102,7 +102,7 @@ English and Romanian, from the device or Settings. All wording is in `js/text/`.
 
 ## Testing
 
-`npm test`, with Node's own runner and no packages. The computer player plays whole games in every mode while each state is checked. The same tests run on GitHub after every push to `main`.
+`npm test`, with Node's own runner and no packages. The computer player plays whole games in every mode while each state is checked.
 
 ## Ideas for later
 
